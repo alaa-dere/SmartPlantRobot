@@ -30,9 +30,10 @@ import serial
 # Helpers:
 #   python3 natural_light_seeker.py --calibrate
 #   python3 natural_light_seeker.py --turn-test
+#   python3 natural_light_seeker.py --watch
 # ==========================================
 
-PORT = "/dev/ttyUSB1"
+PORT = "/dev/ttyUSB0"
 BAUD = 115200
 
 KEYS = {
@@ -111,9 +112,15 @@ SCAN_STEPS = 24
 # this fraction of the best one seen.
 # Best front index must beat the worst one seen during
 # the scan by at least this much, or there is "no light".
-SCAN_MIN_RISE = 0.06
+# (relative: best must be this much brighter than the worst)
+SCAN_MIN_RISE_REL = 0.03
 
 ALIGN_MATCH = 0.85
+
+# Stop scanning the moment the light is straight AHEAD
+# (within FACING_OK_DEG) and clearly brighter than the darkest
+# side seen so far (by PEAK_RISE). No full circle needed.
+PEAK_RISE = 0.08
 ALIGN_EXTRA_STEPS = 6
 
 # No light at all (dark room): rest this long, then
@@ -125,29 +132,42 @@ RETRY_DELAY_SEC = 3.0
 
 # When suitable light is found: face it precisely,
 # drive forward a little, then stop.
-FINE_ALIGN_DEG = 12
-FINE_ALIGN_STEPS = 6
 FINAL_FORWARD_STEPS = 6
 
 # Total forward pulses allowed per light check (including
 # retries). Safety: no obstacle sensors, so it can never
 # walk on forever. When used up it STOPS and waits.
-MAX_TRAVEL_PER_CHECK = 60
+MAX_TRAVEL_PER_CHECK = 40
 
 TRAVEL = {"steps": 0}
+
+# Re-centering (turn toward the brighter side):
+RECENTER_MAX_STEPS = 5
+RECENTER_GAIN_DEG = 3     # a turn must bring the light 3 deg closer
+FACING_OK_DEG = 15        # light within 15 deg of the front = facing it
+RECENTER_TRIGGER_DEG = 30 # while walking: light further than this -> re-center
+LOST_DEG = 120            # light this far off (behind) = lost it
+MAX_RECENTERS = 12
+
+# Walking toward the light: it walks at least MIN_FORWARD_STEPS,
+# then stops when it has gone PLATEAU_STEPS steps without the
+# front getting brighter ("this is the best spot").
+MIN_FORWARD_STEPS = 6
+PLATEAU_STEPS = 4
+PLATEAU_GAIN = 0.02
 
 # ==========================================
 # MOTOR SETTINGS
 # ==========================================
 
 TURN_PULSE = 0.16
-MIN_TURN_PULSE = 0.08
-FORWARD_PULSE = 0.22
+MIN_TURN_PULSE = 0.12
+FORWARD_PULSE = 0.40
 SETTLE = 0.20
 
 # Limits PER CHECK (safety: no obstacle sensors)
 MAX_TURNS = 40
-MAX_FORWARD = 50
+MAX_FORWARD = 30
 MAX_APPROACH_STEPS = 120
 
 # ==========================================
@@ -464,10 +484,63 @@ def confirm_suitable(ser):
 # light is in front (no need to finish the circle).
 # ==========================================
 
+def light_info(raw):
+    """(front index, degrees off the front or None, signal strength)"""
+
+    sc = scores(raw)
+
+    x = (sc["fr"] + sc["br"]) - (sc["fl"] + sc["bl"])
+    y = (sc["fl"] + sc["fr"]) - (sc["bl"] + sc["br"])
+
+    norm = math.hypot(x, y)
+
+    mis = None
+
+    if norm >= 0.05:
+        mis = abs(math.degrees(math.atan2(x, y)))
+
+    return front_score(sc), mis, norm
+
+
+def warn_if_flat(records):
+    """Readings that barely change while the robot turns mean
+    either the robot is NOT really rotating, or the sensors all
+    see the same light (no shading between them)."""
+
+    recent = records[-12:]
+
+    if len(recent) < 8:
+        return
+
+    flat = True
+
+    for d in DIRECTIONS:
+
+        values = [r[4][d] for r in recent]
+
+        if max(values) / max(min(values), 0.01) >= 1.25:
+            flat = False
+
+    if flat:
+        print(
+            "WARNING: the LDR readings barely changed while turning. "
+            "Either the robot is not really rotating "
+            "(try a longer TURN_PULSE / check the motors), or all "
+            "4 sensors see the same light (add dividers/tubes "
+            "between them). Use:  --watch  to check."
+        )
+
+
 def scan(ser, first):
+    """Returns (records, raw, found_step, ahead).
+
+    found_step: a suitable light is already straight ahead.
+    ahead: True when it stopped because the light is ahead."""
 
     raw = first
     records = []
+
+    run_min = None
 
     for k in range(SCAN_STEPS + 1):
 
@@ -478,27 +551,62 @@ def scan(ser, first):
             raw = measure(ser)
 
             if raw is None:
-                return None, None, None
+                return None, None, None, None
 
         sc, angle = estimate(raw)
 
-        records.append((front_score(sc), angle))
+        fs, mis, norm = light_info(raw)
+
+        records.append((fs, angle, mis, norm, sc))
 
         report(raw, sc, angle, f"SCAN {k}/{SCAN_STEPS}")
+
+        before_min = run_min
+
+        if run_min is None or fs < run_min:
+            run_min = fs
 
         if suitable_now(raw):
 
             ok, confirm = confirm_suitable(ser)
 
             if ok is None:
-                return None, None, None
+                return None, None, None, None
 
             raw = confirm
 
             if ok:
-                return records, raw, k
+                return records, raw, k, False
 
-    return records, raw, None
+        # Light straight ahead and clearly brighter than elsewhere?
+
+        if (
+            before_min is not None
+            and mis is not None
+            and norm >= 0.08
+            and mis <= FACING_OK_DEG
+            and fs >= before_min * (1.0 + PEAK_RISE)
+        ):
+
+            confirm = measure(ser)
+
+            if confirm is None:
+                return None, None, None, None
+
+            fs2, mis2, norm2 = light_info(confirm)
+
+            if mis2 is not None and mis2 <= FACING_OK_DEG + 10:
+
+                print(
+                    f"LIGHT STRAIGHT AHEAD ({mis2:.0f}deg) "
+                    f"- stop scanning"
+                )
+
+                return records, confirm, None, True
+
+            raw = confirm
+
+    return records, raw, None, False
 
 
 # ==========================================
@@ -506,7 +614,7 @@ def scan(ser, first):
 # Turn back to the best direction found.
 # ==========================================
 
-def align_to_best(ser, raw, best_k, best_score):
+def align_to_best(ser, raw, best_k):
 
     # We are now at step SCAN_STEPS (a full circle).
     # Pick the shorter way round to step best_k.
@@ -518,27 +626,21 @@ def align_to_best(ser, raw, best_k, best_score):
         direction = "left"
         steps = SCAN_STEPS - best_k
 
-    target = 1.0 + ALIGN_MATCH * (best_score - 1.0)
-
     print(
-        f"ALIGN: best light was {best_k} steps into "
+        f"ALIGN: light was straight ahead {best_k} steps into "
         f"the scan -> turn {direction.upper()} "
-        f"(about {steps} steps), "
-        f"target front index {target:.2f}"
+        f"(about {steps} steps)"
     )
 
-    for i in range(steps + ALIGN_EXTRA_STEPS + 1):
+    for i in range(steps + 1):
 
-        sc, angle = estimate(raw)
+        fs, mis, norm = light_info(raw)
 
-        if angle is None:
-            angle = weak_front_angle(sc)
-
-        if angle is not None and front_score(sc) >= target:
-            print("FACING THE BEST LIGHT")
+        if mis is not None and mis <= FACING_OK_DEG:
+            print("FACING THE LIGHT")
             return raw
 
-        if i == steps + ALIGN_EXTRA_STEPS:
+        if i == steps:
             break
 
         pulse(ser, turn_command(direction), TURN_PULSE)
@@ -552,126 +654,181 @@ def align_to_best(ser, raw, best_k, best_score):
 
         report(raw, sc, angle, f"ALIGNING {i + 1}")
 
-    print("ALIGN: not exact - fine tuning while approaching")
+    print("ALIGN: not exact - fine tuning while walking")
+    return raw
+
+
+# ==========================================
+# FRONT BRIGHTNESS INDEX (no direction sign needed)
+# ==========================================
+
+def front_fs(raw):
+    return front_score(scores(raw))
+
+
+# ==========================================
+# HOW FAR OFF-CENTER IS THE LIGHT? (degrees, no sign)
+# 0 = straight ahead, 180 = behind. None = unknown.
+# ==========================================
+
+def misalign(raw):
+
+    sc = scores(raw)
+
+    x = (sc["fr"] + sc["br"]) - (sc["fl"] + sc["bl"])
+    y = (sc["fl"] + sc["fr"]) - (sc["bl"] + sc["br"])
+
+    if math.hypot(x, y) < 0.03:
+        return None
+
+    return abs(math.degrees(math.atan2(x, y)))
+
+
+# ==========================================
+# RE-CENTER: make the light come straight ahead.
+# It tries a turn and keeps it only if the light moved
+# closer to the front. It does NOT rely on the left/right
+# sign of the sensors, so it still works if they are
+# swapped or the motor directions are reversed.
+# It does nothing when the light is already ahead.
+# ==========================================
+
+def recenter(ser, raw, max_steps=RECENTER_MAX_STEPS):
+
+    best = misalign(raw)
+
+    if best is None or best <= FACING_OK_DEG:
+        return raw
+
+    for direction, back in (("right", "left"), ("left", "right")):
+
+        moved = 0
+
+        while moved < max_steps:
+
+            pulse(ser, turn_command(direction), TURN_PULSE)
+
+            new = measure(ser)
+
+            if new is None:
+                return None
+
+            mis = misalign(new)
+
+            if mis is not None and mis < best - RECENTER_GAIN_DEG:
+
+                best = mis
+                raw = new
+                moved += 1
+
+                print(
+                    f"RECENTER {direction.upper()}: light is now "
+                    f"{mis:.0f}deg off the front"
+                )
+
+                if best <= FACING_OK_DEG:
+                    return raw
+
+            else:
+
+                # Not better -> undo this turn
+                pulse(ser, turn_command(back), TURN_PULSE)
+
+                new = measure(ser)
+
+                if new is None:
+                    return None
+
+                raw = new
+                break
+
+        if moved > 0:
+            return raw
+
     return raw
 
 
 # ==========================================
 # STEP 3: SEEK
-# Fine-align and move forward until suitable.
+# Walk toward the light. After every step, if the front
+# got weaker, re-center. Stop as soon as the front light
+# is bright enough.
 # ==========================================
 
 def approach(ser, raw, stats):
 
-    turns = 0
     forwards = 0
+    recenters = 0
 
-    previous = front_raw(raw)
-    was_aligned = False
-    unclear_count = 0
+    raw = recenter(ser, raw)
 
-    # Turn pulse shrinks every time the robot overshoots
-    # (turns back the other way), so it settles on the light
-    # instead of swinging left-right forever.
-    turn_pulse = TURN_PULSE
-    last_direction = None
+    if raw is None:
+        return "sensor_error", None
+
+    best_fs = front_fs(raw)
+    since_best = 0
 
     for _ in range(MAX_APPROACH_STEPS):
 
-        sc, angle = estimate(raw)
+        # Bright enough?  (confirmed by a second reading)
 
-        if angle is None:
-
-            # Facing the light straight on gives a weak
-            # contrast, so this is not a loss of the light.
-            angle = weak_front_angle(sc)
-
-            if angle is None:
-
-                if was_aligned and unclear_count < 3:
-                    unclear_count += 1
-                    angle = 0.0
-                else:
-                    print("UNCLEAR LIGHT DIRECTION")
-                    return "unclear", raw
-
-        else:
-            unclear_count = 0
-
-        aligned = (
-            max(sc["fl"], sc["fr"]) >= 0.86 * max(sc.values())
-            and abs(angle) <= ALIGN_TOLERANCE_DEG
-        )
-
-        was_aligned = aligned
-
-        # Suitable?  (confirmed by a second reading)
-
-        if aligned and front_raw(raw) <= GOOD_FRONT_RAW:
+        if front_raw(raw) <= GOOD_FRONT_RAW:
 
             confirm = measure(ser)
 
             if confirm is None:
                 return "sensor_error", None
 
-            sc2, angle2 = estimate(confirm)
-
-            if angle2 is None:
-                angle2 = weak_front_angle(sc2)
-
-            if (
-                aligns(sc2, angle2)
-                and front_raw(confirm) <= GOOD_FRONT_RAW
-            ):
+            if front_raw(confirm) <= GOOD_FRONT_RAW:
                 print("SUITABLE LIGHT CONFIRMED")
                 return "parked", confirm
 
             raw = confirm
             continue
 
-        # Not facing the light -> turn toward it
+        # Walked enough and it is not getting brighter -> stop here
 
-        if not aligned:
+        if (
+            forwards >= MIN_FORWARD_STEPS
+            and since_best >= PLATEAU_STEPS
+        ):
+            mis_stop = misalign(raw)
 
-            if turns >= MAX_TURNS:
-                print("TURN LIMIT REACHED")
-                return "limit", raw
-
-            direction = "right" if angle > 0 else "left"
-            command = turn_command(direction)
-
-            if last_direction and direction != last_direction:
-                turn_pulse = max(MIN_TURN_PULSE, turn_pulse * 0.6)
-
-            last_direction = direction
+            if mis_stop is not None and mis_stop > 60:
+                print("LIGHT IS NOT AHEAD ANYMORE - searching again")
+                return "worse", raw
 
             print(
-                f"ALIGN {direction.upper()} "
-                f"-> Arduino {command} "
-                f"step {turns + 1}/{MAX_TURNS}"
+                "NO BRIGHTER LIGHT AHEAD - "
+                "this is the best spot, STOPPED"
             )
-
-            pulse(ser, command, turn_pulse)
-
-            turns += 1
-
-            raw = measure(ser)
-
-            if raw is None:
-                return "sensor_error", None
-
-            sc, angle = estimate(raw)
-
-            report(raw, sc, angle, "ALIGNING")
-
-            previous = front_raw(raw)
-            continue
-
-        # Facing the light, not bright enough -> forward
+            return "parked", raw
 
         if forwards >= MAX_FORWARD:
             print("FORWARD LIMIT REACHED")
             return "limit", raw
+
+        # Face the light BEFORE walking (not 50 degrees sideways)
+
+        mis_now = misalign(raw)
+
+        if (
+            mis_now is not None
+            and mis_now > RECENTER_TRIGGER_DEG
+            and recenters < MAX_RECENTERS
+        ):
+
+            recenters += 1
+
+            print(
+                f"LIGHT IS {mis_now:.0f}deg OFF THE FRONT - "
+                f"turning to face it first"
+            )
+
+            raw = recenter(ser, raw)
+
+            if raw is None:
+                return "sensor_error", None
 
         print(f"FORWARD {forwards + 1}/{MAX_FORWARD}")
 
@@ -690,65 +847,57 @@ def approach(ser, raw, stats):
 
         report(raw, sc, angle, "APPROACHING")
 
-        if front_raw(raw) >= previous + 35:
-            print("FRONT LIGHT BECAME WEAKER")
-            return "worse", raw
+        fs = front_fs(raw)
 
-        previous = front_raw(raw)
+        if fs > best_fs * (1.0 + PLATEAU_GAIN):
+            best_fs = fs
+            since_best = 0
+        else:
+            since_best += 1
+
+        mis = misalign(raw)
+
+        if (
+            front_raw(raw) > GOOD_FRONT_RAW
+            and mis is not None
+            and mis > RECENTER_TRIGGER_DEG
+        ):
+
+            print(
+                f"LIGHT IS {mis:.0f}deg OFF THE FRONT - re-centering"
+            )
+
+            recenters += 1
+
+            if recenters > MAX_RECENTERS:
+                print("TOO MANY RE-CENTERS")
+                return "limit", raw
+
+            if mis > LOST_DEG:
+                print("LOST THE LIGHT (it is behind)")
+                return "worse", raw
+
+            raw = recenter(ser, raw)
+
+            if raw is None:
+                return "sensor_error", None
 
     print("STEP LIMIT REACHED")
     return "limit", raw
 
 
 # ==========================================
-# FINISH: face the light precisely, move forward
-# a little, stop.
+# FINISH: face the light, move forward a little, stop.
 # ==========================================
-
-def fine_align(ser, raw):
-
-    turn_len = max(MIN_TURN_PULSE, TURN_PULSE / 2.0)
-    last_direction = None
-
-    for _ in range(FINE_ALIGN_STEPS):
-
-        sc, angle = estimate(raw)
-
-        if angle is None:
-            angle = weak_front_angle(sc)
-
-        if angle is None or abs(angle) <= FINE_ALIGN_DEG:
-            break
-
-        direction = "right" if angle > 0 else "left"
-
-        if last_direction and direction != last_direction:
-            turn_len = max(MIN_TURN_PULSE, turn_len * 0.6)
-
-        last_direction = direction
-
-        print(f"FINE ALIGN {direction.upper()} ({angle:+.0f}deg)")
-
-        pulse(ser, turn_command(direction), turn_len)
-
-        new = measure(ser)
-
-        if new is None:
-            return None
-
-        raw = new
-
-    return raw
-
 
 def finish_at_light(ser, raw, nudge):
 
-    raw = fine_align(ser, raw)
-
-    if raw is None:
-        return "sensor_error", None
-
     if nudge:
+
+        raw = recenter(ser, raw, max_steps=2)
+
+        if raw is None:
+            return "sensor_error", None
 
         print(
             f"MOVING FORWARD A LITTLE "
@@ -784,7 +933,7 @@ def search(ser, at_light):
 
     # 1) SCAN (stops early when a suitable light is ahead)
 
-    records, raw, found = scan(ser, raw)
+    records, raw, found, ahead = scan(ser, raw)
 
     if records is None:
         return "sensor_error", None
@@ -802,32 +951,64 @@ def search(ser, at_light):
 
         return finish_at_light(ser, raw, nudge=True)
 
-    # No suitable light in a full circle: use the best direction
+    if ahead:
 
-    best_k = max(
-        range(len(records)),
-        key=lambda k: records[k][0]
-    )
+        # Light found straight ahead without a full circle:
+        # walk toward it now.
 
-    best_score = records[best_k][0]
+        stats = {"forwards": 0}
 
-    worst_score = min(r[0] for r in records)
+        outcome, raw = approach(ser, raw, stats)
+
+        if outcome == "parked":
+            return finish_at_light(
+                ser,
+                raw,
+                nudge=(stats["forwards"] == 0)
+            )
+
+        return outcome, raw
+
+    # No peak / full circle: use the best direction
+
+    warn_if_flat(records)
+
+    # Full circle done without the light ever being straight ahead
+    # with a clear rise. Pick the step where the light was closest
+    # to the front, among the steps where the front was brighter.
+
+    fronts = [r[0] for r in records]
+
+    low = min(fronts)
+    high = max(fronts)
+
+    rise = (high - low) / max(low, 0.01)
 
     print(
-        f"SCAN DONE: best front light at step "
-        f"{best_k}/{SCAN_STEPS} "
-        f"(front index {best_score:.2f})"
+        f"SCAN DONE: front index from {low:.2f} to {high:.2f} "
+        f"({rise * 100:.0f}% difference)"
     )
 
-    # A real light makes the front index RISE and FALL
-    # as the robot turns. Flat readings = no light.
-    if best_score - worst_score < SCAN_MIN_RISE:
+    if rise < SCAN_MIN_RISE_REL:
         print("NO CLEAR LIGHT FOUND")
         return "no_light", raw
 
+    candidates = [
+        k for k, r in enumerate(records)
+        if r[2] is not None
+        and r[0] >= low * (1.0 + PEAK_RISE)
+    ]
+
+    if candidates:
+        best_k = min(candidates, key=lambda k: records[k][2])
+    else:
+        best_k = max(range(len(fronts)), key=lambda k: fronts[k])
+
+    print(f"BEST DIRECTION: step {best_k}/{SCAN_STEPS}")
+
     # 2) ALIGN
 
-    raw = align_to_best(ser, raw, best_k, best_score)
+    raw = align_to_best(ser, raw, best_k)
 
     if raw is None:
         return "sensor_error", None
@@ -900,6 +1081,64 @@ def run_turn_test():
             except Exception:
                 pass
 
+            ser.close()
+
+
+# ==========================================
+# HELPER: live readings (no motors)
+# Turn the robot BY HAND or move a flashlight around it
+# and watch whether the 4 sensors react differently.
+# ==========================================
+
+def run_watch():
+
+    ser = None
+
+    try:
+
+        ser = serial.Serial(
+            PORT,
+            BAUD,
+            timeout=0.4,
+            write_timeout=0.5
+        )
+
+        time.sleep(2)
+
+        send(ser, "S")
+
+        print(
+            "\nLIVE READINGS (motors off). Move a flashlight "
+            "around the robot or turn it by hand.\n"
+            "Ctrl+C to stop.\n"
+        )
+
+        while True:
+
+            raw = measure(ser, samples=2)
+
+            if raw is None:
+                print("NO SENSOR DATA")
+                continue
+
+            sc, angle = estimate(raw)
+
+            label = "UNCLEAR" if angle is None else f"{angle:+.0f}deg"
+
+            print(
+                f"RAW FL:{raw['fl']:4.0f} FR:{raw['fr']:4.0f} "
+                f"BL:{raw['bl']:4.0f} BR:{raw['br']:4.0f} | "
+                f"INDEX FL:{sc['fl']:.2f} FR:{sc['fr']:.2f} "
+                f"BL:{sc['bl']:.2f} BR:{sc['br']:.2f} | "
+                f"light: {label}"
+            )
+
+    except KeyboardInterrupt:
+        print("\nUser stop")
+
+    finally:
+
+        if ser is not None:
             ser.close()
 
 
@@ -1034,6 +1273,35 @@ def main():
 
             else:
                 reason = "retry" if retry_pending else "scheduled"
+
+                # Parked at a good spot and the light has not changed:
+                # no need to turn around at all.
+                if (
+                    reason == "scheduled"
+                    and at_light
+                    and saved is not None
+                ):
+
+                    raw = measure(ser)
+
+                    if raw is None:
+                        raw = wait_for_sensors(ser)
+
+                    if not changed_significantly(raw, saved):
+
+                        print(
+                            "LIGHT UNCHANGED - staying here, "
+                            f"next check in "
+                            f"{CHECK_INTERVAL_SEC / 60:.0f} min"
+                        )
+
+                        next_check = (
+                            time.monotonic() + CHECK_INTERVAL_SEC
+                        )
+                        last_check_start = time.monotonic()
+
+                        continue
+
                 retry_pending = False
 
             # ==================================
@@ -1067,7 +1335,7 @@ def main():
                 continue
 
             if (
-                outcome in ("limit", "worse")
+                outcome == "limit"
                 or (
                     outcome != "parked"
                     and TRAVEL["steps"] >= MAX_TRAVEL_PER_CHECK
@@ -1146,6 +1414,9 @@ if __name__ == "__main__":
 
     if "--calibrate" in sys.argv:
         run_calibrate()
+
+    elif "--watch" in sys.argv:
+        run_watch()
 
     elif "--turn-test" in sys.argv:
         run_turn_test()
