@@ -1,13 +1,12 @@
-
 from dataclasses import dataclass
 
 
 @dataclass
 class LightReadings:
-    front: int
-    back: int
-    left: int
-    right: int
+    front_left: int
+    front_right: int
+    back_left: int
+    back_right: int
 
 
 class LightTracker:
@@ -17,10 +16,10 @@ class LightTracker:
 
     def get_best_direction(self, readings: LightReadings) -> str:
         values = {
-            "FRONT": readings.front,
-            "BACK": readings.back,
-            "LEFT": readings.left,
-            "RIGHT": readings.right,
+            "FRONT_LEFT": readings.front_left,
+            "FRONT_RIGHT": readings.front_right,
+            "BACK_LEFT": readings.back_left,
+            "BACK_RIGHT": readings.back_right,
         }
 
         best_direction = max(values, key=values.get)

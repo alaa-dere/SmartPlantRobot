@@ -10,7 +10,7 @@ ROOT = os.path.abspath(
 )
 sys.path.insert(0, ROOT)
 
-from src.sensors.esp32_serial import ESP32SerialReader
+from src.sensors.arduino_serial import ESP32SerialReader
 from src.emotions.emotion_controller import EmotionController
 from src.display.oled_display import OLEDDisplay
 

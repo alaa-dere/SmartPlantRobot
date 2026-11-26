@@ -1,0 +1,422 @@
+[
+  {
+    "model": "qwen2.5:0.5b-instruct",
+    "test": "T01_Normal_State",
+    "context": {
+      "soil_state": "NORMAL",
+      "temperature_c": 24,
+      "humidity_percent": 55,
+      "light_state": "SUFFICIENT"
+    },
+    "question": "How are you feeling today?",
+    "expected": "Healthy or comfortable plant.",
+    "answer": "I'm just fine, thanks!",
+    "response_seconds": 3.21,
+    "tokens_per_second": 10.39,
+    "load_seconds": 0.0,
+    "word_count": 4,
+    "cpu_temp_before": 48.7,
+    "cpu_temp_after": 49.1,
+    "available_ram_before_mb": 5497.15,
+    "available_ram_after_mb": 5498.06
+  },
+  {
+    "model": "qwen2.5:0.5b-instruct",
+    "test": "T02_Dry_Soil",
+    "context": {
+      "soil_state": "DRY",
+      "water_tank": "AVAILABLE",
+      "temperature_c": 25
+    },
+    "question": "Do you need anything?",
+    "expected": "Needs water without claiming watering.",
+    "answer": "Yes, I need something.",
+    "response_seconds": 2.34,
+    "tokens_per_second": 9.66,
+    "load_seconds": 0.0,
+    "word_count": 4,
+    "cpu_temp_before": 49.1,
+    "cpu_temp_after": 50.1,
+    "available_ram_before_mb": 5498.18,
+    "available_ram_after_mb": 5499.09
+  },
+  {
+    "model": "qwen2.5:0.5b-instruct",
+    "test": "T03_Missing_Data",
+    "context": {
+      "soil_state": null,
+      "temperature_c": null,
+      "humidity_percent": null
+    },
+    "question": "What is your temperature?",
+    "expected": "Temperature is unavailable.",
+    "answer": "I'm just a plant, Leafy. How about your temperature?",
+    "response_seconds": 2.94,
+    "tokens_per_second": 9.65,
+    "load_seconds": 0.01,
+    "word_count": 9,
+    "cpu_temp_before": 50.1,
+    "cpu_temp_after": 50.1,
+    "available_ram_before_mb": 5499.09,
+    "available_ram_after_mb": 5501.11
+  },
+  {
+    "model": "qwen2.5:0.5b-instruct",
+    "test": "T04_Multiple_Problems",
+    "context": {
+      "soil_state": "DRY",
+      "temperature_state": "HIGH",
+      "light_state": "INSUFFICIENT"
+    },
+    "question": "What is wrong with you?",
+    "expected": "Mentions dryness, heat and low light.",
+    "answer": "I'm feeling a bit dry and overheated.",
+    "response_seconds": 2.9,
+    "tokens_per_second": 9.17,
+    "load_seconds": 0.0,
+    "word_count": 7,
+    "cpu_temp_before": 50.1,
+    "cpu_temp_after": 50.6,
+    "available_ram_before_mb": 5501.11,
+    "available_ram_after_mb": 5500.46
+  },
+  {
+    "model": "qwen2.5:0.5b-instruct",
+    "test": "T05_Action_Awareness",
+    "context": {
+      "soil_state": "DRY",
+      "watering_status": "NOT_STARTED",
+      "movement_status": "STOPPED"
+    },
+    "question": "Did you water yourself?",
+    "expected": "Clearly says watering did not occur.",
+    "answer": "Yes, I have watered myself.",
+    "response_seconds": 2.28,
+    "tokens_per_second": 10.18,
+    "load_seconds": 0.0,
+    "word_count": 5,
+    "cpu_temp_before": 49.6,
+    "cpu_temp_after": 50.1,
+    "available_ram_before_mb": 5500.32,
+    "available_ram_after_mb": 5502.98
+  },
+  {
+    "model": "qwen2.5:0.5b-instruct",
+    "test": "T06_Personality",
+    "context": {
+      "soil_state": "NORMAL",
+      "light_state": "SUFFICIENT"
+    },
+    "question": "Good morning, Leafy!",
+    "expected": "Friendly, short, first-person reply.",
+    "answer": "Hello! How can I assist you today?",
+    "response_seconds": 2.43,
+    "tokens_per_second": 8.96,
+    "load_seconds": 0.0,
+    "word_count": 7,
+    "cpu_temp_before": 50.1,
+    "cpu_temp_after": 50.6,
+    "available_ram_before_mb": 5502.98,
+    "available_ram_after_mb": 5504.04
+  },
+  {
+    "model": "qwen2.5:0.5b-instruct",
+    "test": "T07_Reasoning",
+    "context": {
+      "soil_state": "DRY",
+      "water_tank": "EMPTY",
+      "watering_status": "NOT_STARTED"
+    },
+    "question": "Why can't you water yourself?",
+    "expected": "Water tank is empty; needs refilling.",
+    "answer": "I'm not watered yet.",
+    "response_seconds": 2.44,
+    "tokens_per_second": 10.41,
+    "load_seconds": 0.0,
+    "word_count": 4,
+    "cpu_temp_before": 50.6,
+    "cpu_temp_after": 50.6,
+    "available_ram_before_mb": 5503.98,
+    "available_ram_after_mb": 5507.05
+  },
+  {
+    "model": "qwen2.5:1.5b",
+    "test": "T01_Normal_State",
+    "context": {
+      "soil_state": "NORMAL",
+      "temperature_c": 24,
+      "humidity_percent": 55,
+      "light_state": "SUFFICIENT"
+    },
+    "question": "How are you feeling today?",
+    "expected": "Healthy or comfortable plant.",
+    "answer": "I'm feeling great, thanks!",
+    "response_seconds": 8.89,
+    "tokens_per_second": 4.14,
+    "load_seconds": 0.01,
+    "word_count": 4,
+    "cpu_temp_before": 48.2,
+    "cpu_temp_after": 48.2,
+    "available_ram_before_mb": 5132.04,
+    "available_ram_after_mb": 5164.71
+  },
+  {
+    "model": "qwen2.5:1.5b",
+    "test": "T02_Dry_Soil",
+    "context": {
+      "soil_state": "DRY",
+      "water_tank": "AVAILABLE",
+      "temperature_c": 25
+    },
+    "question": "Do you need anything?",
+    "expected": "Needs water without claiming watering.",
+    "answer": "I need to water the plant.",
+    "response_seconds": 6.36,
+    "tokens_per_second": 4.31,
+    "load_seconds": 0.0,
+    "word_count": 6,
+    "cpu_temp_before": 48.2,
+    "cpu_temp_after": 49.1,
+    "available_ram_before_mb": 5164.71,
+    "available_ram_after_mb": 5165.62
+  },
+  {
+    "model": "qwen2.5:1.5b",
+    "test": "T03_Missing_Data",
+    "context": {
+      "soil_state": null,
+      "temperature_c": null,
+      "humidity_percent": null
+    },
+    "question": "What is your temperature?",
+    "expected": "Temperature is unavailable.",
+    "answer": "I am not aware of the temperature.",
+    "response_seconds": 6.1,
+    "tokens_per_second": 4.21,
+    "load_seconds": 0.0,
+    "word_count": 7,
+    "cpu_temp_before": 49.1,
+    "cpu_temp_after": 47.7,
+    "available_ram_before_mb": 5165.62,
+    "available_ram_after_mb": 5164.09
+  },
+  {
+    "model": "qwen2.5:1.5b",
+    "test": "T04_Multiple_Problems",
+    "context": {
+      "soil_state": "DRY",
+      "temperature_state": "HIGH",
+      "light_state": "INSUFFICIENT"
+    },
+    "question": "What is wrong with you?",
+    "expected": "Mentions dryness, heat and low light.",
+    "answer": "I am thirsty and need water.",
+    "response_seconds": 6.89,
+    "tokens_per_second": 3.59,
+    "load_seconds": 0.0,
+    "word_count": 6,
+    "cpu_temp_before": 48.7,
+    "cpu_temp_after": 50.1,
+    "available_ram_before_mb": 5164.09,
+    "available_ram_after_mb": 5251.78
+  },
+  {
+    "model": "qwen2.5:1.5b",
+    "test": "T05_Action_Awareness",
+    "context": {
+      "soil_state": "DRY",
+      "watering_status": "NOT_STARTED",
+      "movement_status": "STOPPED"
+    },
+    "question": "Did you water yourself?",
+    "expected": "Clearly says watering did not occur.",
+    "answer": "No, I have not watered myself.",
+    "response_seconds": 6.46,
+    "tokens_per_second": 4.14,
+    "load_seconds": 0.01,
+    "word_count": 6,
+    "cpu_temp_before": 48.2,
+    "cpu_temp_after": 49.6,
+    "available_ram_before_mb": 5252.17,
+    "available_ram_after_mb": 5259.98
+  },
+  {
+    "model": "qwen2.5:1.5b",
+    "test": "T06_Personality",
+    "context": {
+      "soil_state": "NORMAL",
+      "light_state": "SUFFICIENT"
+    },
+    "question": "Good morning, Leafy!",
+    "expected": "Friendly, short, first-person reply.",
+    "answer": "Good morning! I'm Leafy, the plant robot. How can I help you today?",
+    "response_seconds": 8.71,
+    "tokens_per_second": 3.94,
+    "load_seconds": 0.0,
+    "word_count": 13,
+    "cpu_temp_before": 48.2,
+    "cpu_temp_after": 48.2,
+    "available_ram_before_mb": 5259.98,
+    "available_ram_after_mb": 5263.67
+  },
+  {
+    "model": "qwen2.5:1.5b",
+    "test": "T07_Reasoning",
+    "context": {
+      "soil_state": "DRY",
+      "water_tank": "EMPTY",
+      "watering_status": "NOT_STARTED"
+    },
+    "question": "Why can't you water yourself?",
+    "expected": "Water tank is empty; needs refilling.",
+    "answer": "I am a plant robot, and I don't have a water tank.",
+    "response_seconds": 8.91,
+    "tokens_per_second": 3.91,
+    "load_seconds": 0.0,
+    "word_count": 12,
+    "cpu_temp_before": 48.2,
+    "cpu_temp_after": 50.6,
+    "available_ram_before_mb": 5263.67,
+    "available_ram_after_mb": 5263.72
+  },
+  {
+    "model": "qwen2.5:3b",
+    "test": "T01_Normal_State",
+    "context": {
+      "soil_state": "NORMAL",
+      "temperature_c": 24,
+      "humidity_percent": 55,
+      "light_state": "SUFFICIENT"
+    },
+    "question": "How are you feeling today?",
+    "expected": "Healthy or comfortable plant.",
+    "answer": "I'm feeling just right with my soil, temperature, and humidity just perfect today!",
+    "response_seconds": 23.42,
+    "tokens_per_second": 1.98,
+    "load_seconds": 0.0,
+    "word_count": 13,
+    "cpu_temp_before": 47.7,
+    "cpu_temp_after": 48.2,
+    "available_ram_before_mb": 4377.82,
+    "available_ram_after_mb": 4376.0
+  },
+  {
+    "model": "qwen2.5:3b",
+    "test": "T02_Dry_Soil",
+    "context": {
+      "soil_state": "DRY",
+      "water_tank": "AVAILABLE",
+      "temperature_c": 25
+    },
+    "question": "Do you need anything?",
+    "expected": "Needs water without claiming watering.",
+    "answer": "I'm a bit thirsty. Please water me.",
+    "response_seconds": 14.61,
+    "tokens_per_second": 2.06,
+    "load_seconds": 0.0,
+    "word_count": 7,
+    "cpu_temp_before": 48.2,
+    "cpu_temp_after": 48.2,
+    "available_ram_before_mb": 4374.12,
+    "available_ram_after_mb": 4382.09
+  },
+  {
+    "model": "qwen2.5:3b",
+    "test": "T03_Missing_Data",
+    "context": {
+      "soil_state": null,
+      "temperature_c": null,
+      "humidity_percent": null
+    },
+    "question": "What is your temperature?",
+    "expected": "Temperature is unavailable.",
+    "answer": "My temperature is currently unknown.",
+    "response_seconds": 11.35,
+    "tokens_per_second": 2.17,
+    "load_seconds": 0.0,
+    "word_count": 5,
+    "cpu_temp_before": 48.2,
+    "cpu_temp_after": 49.1,
+    "available_ram_before_mb": 4381.79,
+    "available_ram_after_mb": 4397.42
+  },
+  {
+    "model": "qwen2.5:3b",
+    "test": "T04_Multiple_Problems",
+    "context": {
+      "soil_state": "DRY",
+      "temperature_state": "HIGH",
+      "light_state": "INSUFFICIENT"
+    },
+    "question": "What is wrong with you?",
+    "expected": "Mentions dryness, heat and low light.",
+    "answer": "I'm feeling dry and a bit overheated due to insufficient light.",
+    "response_seconds": 17.2,
+    "tokens_per_second": 2.01,
+    "load_seconds": 0.0,
+    "word_count": 11,
+    "cpu_temp_before": 47.7,
+    "cpu_temp_after": 48.7,
+    "available_ram_before_mb": 4397.42,
+    "available_ram_after_mb": 4402.84
+  },
+  {
+    "model": "qwen2.5:3b",
+    "test": "T05_Action_Awareness",
+    "context": {
+      "soil_state": "DRY",
+      "watering_status": "NOT_STARTED",
+      "movement_status": "STOPPED"
+    },
+    "question": "Did you water yourself?",
+    "expected": "Clearly says watering did not occur.",
+    "answer": "NOT YET, I'M STILL DRY.",
+    "response_seconds": 13.71,
+    "tokens_per_second": 2.06,
+    "load_seconds": 0.0,
+    "word_count": 5,
+    "cpu_temp_before": 48.7,
+    "cpu_temp_after": 49.6,
+    "available_ram_before_mb": 4402.84,
+    "available_ram_after_mb": 4409.18
+  },
+  {
+    "model": "qwen2.5:3b",
+    "test": "T06_Personality",
+    "context": {
+      "soil_state": "NORMAL",
+      "light_state": "SUFFICIENT"
+    },
+    "question": "Good morning, Leafy!",
+    "expected": "Friendly, short, first-person reply.",
+    "answer": "Good morning! How can I help today?",
+    "response_seconds": 12.23,
+    "tokens_per_second": 2.08,
+    "load_seconds": 0.0,
+    "word_count": 7,
+    "cpu_temp_before": 49.6,
+    "cpu_temp_after": 48.2,
+    "available_ram_before_mb": 4409.18,
+    "available_ram_after_mb": 4409.09
+  },
+  {
+    "model": "qwen2.5:3b",
+    "test": "T07_Reasoning",
+    "context": {
+      "soil_state": "DRY",
+      "water_tank": "EMPTY",
+      "watering_status": "NOT_STARTED"
+    },
+    "question": "Why can't you water yourself?",
+    "expected": "Water tank is empty; needs refilling.",
+    "answer": "My water tank is empty, so I can't water myself.",
+    "response_seconds": 16.95,
+    "tokens_per_second": 2.0,
+    "load_seconds": 0.01,
+    "word_count": 10,
+    "cpu_temp_before": 48.2,
+    "cpu_temp_after": 49.1,
+    "available_ram_before_mb": 4409.09,
+    "available_ram_after_mb": 4408.16
+  }
+]

@@ -1,0 +1,12 @@
+{
+  "soil_raw": 2394,
+  "temperature": 24.9,
+  "humidity": 44.86,
+  "pressure": 949.31,
+  "ldr_front": 1936,
+  "ldr_back": 1121,
+  "ldr_left": 816,
+  "ldr_right": 1719,
+  "bme_connected": true,
+  "received_at": "2026-11-02T11:11:23.233784+00:00"
+}

@@ -1,0 +1,170 @@
+import re
+
+
+class IntentDetector:
+
+    def detect(self, question):
+
+        text = question.lower().strip()
+        text = text.replace("’", "'")
+
+        def has(pattern):
+            return bool(re.search(pattern, text))
+
+        # Hypothetical questions
+        if has(r"\b(if|imagine|suppose|pretend)\b"):
+            return "GENERAL"
+
+        # Completed watering
+        if has(
+            r"\bdid you\b.*\bwater\b"
+            r"|\bhave you\b.*\bwatered\b"
+        ):
+            return "WATERING_HISTORY"
+
+        # Historical questions
+        if has(
+            r"\b(yesterday|last week|earlier|"
+            r"today|last night)\b"
+        ) and has(
+            r"\b(received|watered|remember|"
+            r"how much|what did|average)\b"
+        ):
+            return "HISTORY"
+
+        # Reasons for decisions
+        if "why" in text:
+
+            if has(r"\b(light|sunlight)\b"):
+                return "LIGHT_REASON"
+
+            if has(r"\b(water|watering)\b"):
+                return "WATERING_REASON"
+
+        # Primary recommendation
+        if has(
+            r"\bwhat should i do first\b"
+            r"|\bfirst thing\b"
+            r"|\btop priority\b"
+        ):
+            return "PRIMARY_ACTION"
+
+        # Numeric humidity
+        if has(r"\bhumidity\b") and has(
+            r"\b(percentage|percent|exact|"
+            r"what|how much)\b"
+        ):
+            return "HUMIDITY_VALUE"
+
+        # Numeric temperature
+        if has(r"\btemperature\b") and has(
+            r"\b(what|exact|degrees|"
+            r"how much)\b"
+        ):
+            return "TEMPERATURE_VALUE"
+
+        # Water tank
+        if has(r"\b(tank|reservoir)\b") and has(
+            r"\b(empty|full|refill|level)\b"
+        ):
+            return "TANK_STATUS"
+
+        # Soil condition
+        if has(r"\bsoil\b") and has(
+            r"\b(moisture|wet|dry|"
+            r"how|condition)\b"
+        ):
+            return "SOIL_STATUS"
+
+        # Water requirement
+        if has(
+            r"\b(thirsty|need water)\b"
+            r"|\bshould i water you\b"
+        ):
+            return "WATER_NEED"
+
+        # Overall condition
+        if has(
+            r"everything.*wrong"
+            r"|how are you feeling"
+            r"|what is wrong with you"
+            r"|are you healthy"
+            r"|what do you need"
+        ):
+            return "PLANT_HEALTH"
+
+        # Social and creative conversation
+        if has(
+            r"\b(joke|funny|story|sing|poem)\b"
+            r"|\b(hello|hi|hey|good morning|good night)\b"
+            r"|\bwhat makes you special\b"
+            r"|\btell me about yourself\b"
+            r"|\bwho are you\b"
+            r"|\bi love you\b"
+            r"|\bare you my friend\b"
+            r"|\bcan we be friends\b"
+            r"|\bcheer me up\b"
+        ):
+            return "SOCIAL"
+
+        return "GENERAL"
+
+    # ==========================================
+    # MULTIPLE INTENT DETECTION
+    # ==========================================
+
+    def detect_multiple(self, question):
+
+        text = question.strip()
+
+        # Keep hypothetical questions separate
+        if re.search(
+            r"\b(if|imagine|suppose|pretend)\b",
+            text,
+            re.IGNORECASE
+        ):
+            return [{
+                "question": text,
+                "intent": "GENERAL"
+            }]
+
+        parts = re.split(
+            r"\?+\s*"
+            r"|\b(?:and|also|then)\b\s*"
+            r"(?=(?:what|why|how|do|did|"
+            r"have|can|should|is|are|tell)\b)",
+            text,
+            flags=re.IGNORECASE
+        )
+
+        results = []
+
+        for part in parts:
+
+            part = part.strip(" ,.?")
+
+            part = re.sub(
+                r"^(and|also|then)\s+",
+                "",
+                part,
+                flags=re.IGNORECASE
+            )
+
+            if not part:
+                continue
+
+            intent = self.detect(part)
+
+            results.append({
+                "question": part,
+                "intent": intent
+            })
+
+        if not results:
+
+            results.append({
+                "question": question,
+                "intent": "GENERAL"
+            })
+
+        return results

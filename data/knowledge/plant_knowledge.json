@@ -1,0 +1,119 @@
+[
+    {
+        "id": "KB001",
+        "topic": "Photosynthesis",
+        "keywords": [
+            "photosynthesis",
+            "sunlight",
+            "light",
+            "energy",
+            "growth"
+        ],
+        "content": "Plants use light energy, water and carbon dioxide to produce carbohydrates through photosynthesis. Light requirements vary between plant species.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/lighting-for-indoor-plants"
+    },
+    {
+        "id": "KB002",
+        "topic": "Overwatering",
+        "keywords": [
+            "overwatering",
+            "overwater",
+            "too much water",
+            "wet soil",
+            "soggy soil",
+            "drainage"
+        ],
+        "content": "Excessive watering and poor drainage can damage plant roots and increase the risk of root rot. Watering should depend on soil conditions and plant requirements.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/yard-and-garden-insects/insects-on-indoor-plants"
+    },
+    {
+        "id": "KB003",
+        "topic": "Watering Requirements",
+        "keywords": [
+            "watering",
+            "water",
+            "soil moisture",
+            "dry soil",
+            "how often",
+            "irrigation"
+        ],
+        "content": "Many houseplants prefer moderately moist rather than saturated soil. Watering frequency depends on the plant species, pot size, light exposure and growing conditions.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/houseplants/spring-houseplant-care"
+    },
+    {
+        "id": "KB004",
+        "topic": "Insufficient Light",
+        "keywords": [
+            "low light",
+            "insufficient light",
+            "lack of light",
+            "yellow leaves",
+            "pale leaves",
+            "leggy growth"
+        ],
+        "content": "Insufficient light can cause pale or yellow foliage and elongated growth. These symptoms alone do not establish a diagnosis.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/lighting-for-indoor-plants"
+    },
+    {
+        "id": "KB005",
+        "topic": "Air Humidity",
+        "keywords": [
+            "humidity",
+            "dry air",
+            "air moisture",
+            "humidifier",
+            "low humidity",
+            "high humidity"
+        ],
+        "content": "Many indoor plants benefit from higher air humidity, but requirements vary between species. Some cacti and succulents tolerate drier conditions. A universal humidity threshold is not appropriate for every plant.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/humidity-and-houseplants"
+    },
+    {
+        "id": "KB006",
+        "topic": "Root Rot",
+        "keywords": [
+            "root rot",
+            "rotten roots",
+            "root disease",
+            "poor drainage",
+            "overwatering"
+        ],
+        "content": "Excessively wet growing conditions and inadequate drainage increase the risk of root rot. A moisture sensor alone cannot confirm that root rot is present.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/yard-and-garden-insects/insects-on-indoor-plants"
+    },
+    {
+        "id": "KB007",
+        "topic": "Plant Temperature",
+        "keywords": [
+            "temperature",
+            "cold",
+            "heat",
+            "hot",
+            "thermal stress",
+            "cold stress"
+        ],
+        "content": "Plants have different environmental requirements. Temperature, light and humidity should be suitable for the selected species. Exposure to unsuitable conditions can cause plant stress.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/yard-and-garden-insects/insects-on-indoor-plants"
+    },
+    {
+        "id": "KB008",
+        "topic": "Species Specific Care",
+        "keywords": [
+            "species",
+            "plant type",
+            "care requirements",
+            "ideal conditions",
+            "plant care"
+        ],
+        "content": "Indoor plants differ in their light, water and humidity requirements. Care recommendations should be adapted to the plant species and its environment.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/the-argument-for-houseplants"
+    }
+]

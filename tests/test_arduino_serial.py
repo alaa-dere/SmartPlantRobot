@@ -1,4 +1,3 @@
-
 import os
 import sys
 import time
@@ -8,13 +7,15 @@ ROOT = os.path.abspath(
 )
 sys.path.insert(0, ROOT)
 
-from src.sensors.esp32_serial import ESP32SerialReader
+# استدعاء الكلاس من ملف arduino_serial
+from src.sensors.arduino_serial import ArduinoSerialReader
 
 
 def main():
-    reader = ESP32SerialReader()
+    # إنشاء الكائن واستخدام المنفذ الافتراضي للـ Arduino Mega (/dev/ttyACM0)
+    reader = ArduinoSerialReader()
 
-    print("Reading real ESP32 sensor data...")
+    print("Reading real Arduino Mega sensor data...")
     print("Press Ctrl+C to stop.")
 
     try:
@@ -22,9 +23,9 @@ def main():
             data = reader.read_data()
 
             if data:
-                print("\nReceived sensor data:")
+                print("\nReceived sensor data from Arduino Mega:")
                 for key, value in data.items():
-                    print(f"{key}: {value}")
+                    print(f"  {key}: {value}")
 
             time.sleep(0.1)
 
