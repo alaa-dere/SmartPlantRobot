@@ -31,7 +31,15 @@ def init(path):
             why TEXT, result TEXT, ok INTEGER);
         CREATE INDEX IF NOT EXISTS ev_ts ON events(ts);
         CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT);
+        CREATE TABLE IF NOT EXISTS users(
+            username TEXT PRIMARY KEY, display_name TEXT, role TEXT, pw_hash TEXT, created REAL);
+        CREATE TABLE IF NOT EXISTS sessions(
+            token_hash TEXT PRIMARY KEY, username TEXT, expires REAL);
         """)
+        try:
+            _conn.execute("ALTER TABLE events ADD COLUMN actor TEXT")
+        except sqlite3.OperationalError:
+            pass  # العمود موجود
         _conn.commit()
 
 
@@ -65,15 +73,15 @@ def prune(days):
     _exec("DELETE FROM history WHERE ts<?", (time.time() - days * 86400,))
 
 
-def add_event(key, source, why=None, result="", ok=True, ts=None):
-    _exec("INSERT INTO events(ts,key,source,why,result,ok) VALUES(?,?,?,?,?,?)",
-          (ts or time.time(), key, source, json.dumps(why or [], ensure_ascii=False), result, 1 if ok else 0))
+def add_event(key, source, why=None, result="", ok=True, ts=None, actor=None):
+    _exec("INSERT INTO events(ts,key,source,why,result,ok,actor) VALUES(?,?,?,?,?,?,?)",
+          (ts or time.time(), key, source, json.dumps(why or [], ensure_ascii=False), result, 1 if ok else 0, actor))
 
 
 def events(limit=50):
-    rows = _q("SELECT ts,key,source,why,result,ok FROM events ORDER BY ts DESC LIMIT ?", (limit,))
+    rows = _q("SELECT ts,key,source,why,result,ok,actor FROM events ORDER BY ts DESC LIMIT ?", (limit,))
     return [{"ts": r[0], "text_key": r[1], "source": r[2], "why": json.loads(r[3] or "[]"),
-             "result": r[4], "ok": bool(r[5])} for r in rows]
+             "result": r[4], "ok": bool(r[5]), "actor": r[6]} for r in rows]
 
 
 def count_events(keys, since, ok_only=True):
@@ -101,3 +109,45 @@ def get_settings():
 
 def set_settings(s):
     _exec("INSERT OR REPLACE INTO kv VALUES('settings',?)", (json.dumps(s),))
+
+
+# ---------- المستخدمون والجلسات ----------
+def _user(r):
+    return None if not r else {"username": r[0], "display_name": r[1], "role": r[2], "pw_hash": r[3]}
+
+
+def add_user(username, display_name, role, pw_hash):
+    _exec("INSERT INTO users VALUES(?,?,?,?,?)", (username, display_name, role, pw_hash, time.time()))
+
+
+def get_user(username):
+    rows = _q("SELECT username,display_name,role,pw_hash FROM users WHERE username=?", (username,))
+    return _user(rows[0]) if rows else None
+
+
+def list_users():
+    return [_user(r) for r in _q("SELECT username,display_name,role,pw_hash FROM users ORDER BY role DESC, username")]
+
+
+def delete_user(username):
+    _exec("DELETE FROM sessions WHERE username=?", (username,))
+    _exec("DELETE FROM users WHERE username=?", (username,))
+
+
+def set_password(username, pw_hash):
+    _exec("UPDATE users SET pw_hash=? WHERE username=?", (pw_hash, username))
+    _exec("DELETE FROM sessions WHERE username=?", (username,))
+
+
+def add_session(token_hash, username, expires):
+    _exec("INSERT INTO sessions VALUES(?,?,?)", (token_hash, username, expires))
+    _exec("DELETE FROM sessions WHERE expires<?", (time.time(),))
+
+
+def get_session(token_hash):
+    r = _q("SELECT username FROM sessions WHERE token_hash=? AND expires>?", (token_hash, time.time()))
+    return r[0][0] if r else None
+
+
+def delete_session(token_hash):
+    _exec("DELETE FROM sessions WHERE token_hash=?", (token_hash,))

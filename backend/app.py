@@ -15,9 +15,9 @@ from collections import defaultdict, deque
 from functools import wraps
 from pathlib import Path
 
-from flask import Flask, Response, g, jsonify, request, send_from_directory
+from flask import Flask, Response, g, has_request_context, jsonify, request, send_from_directory
 
-from . import config, db, plant_status
+from . import auth, config, db, plant_status
 from .sensor_source import MockSource, make_source
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -230,13 +230,14 @@ def create_app(source=None, start_background=True):
     # ---------- الأوامر (نقطة واحدة لكل التنفيذ) ----------
     def run_command(cmd, src, why=None):
         why = why or []
+        actor = g.user["username"] if has_request_context() and g.get("user") else None
         now = time.time()
         with cmd_lock:
             if cmd == "STOP":
                 S.estop = True            # fail-safe: نفعّله حتى لو الإرسال فشل
                 S.seeking_until = 0.0
                 res = source.send_command("STOP")
-                db.add_event("estop", "user", [], res["detail"], res["ok"])
+                db.add_event("estop", "user", [], res["detail"], res["ok"], actor=actor)
                 return res
             if S.estop:
                 return {"ok": False, "detail": "estop"}
@@ -248,7 +249,7 @@ def create_app(source=None, start_background=True):
             if cmd == "WATER":
                 if reading.get("water_ok") is False:
                     if src != "autonomous":
-                        db.add_event("watering_blocked", "safety", why, "tank_empty", False)
+                        db.add_event("watering_blocked", "safety", why, "tank_empty", False, actor=actor)
                     return {"ok": False, "detail": "tank_empty"}
                 if reading.get("water_ok") is None and src == "autonomous":
                     return {"ok": False, "detail": "tank_unknown"}
@@ -262,7 +263,7 @@ def create_app(source=None, start_background=True):
                 soil_before = plant_status.soil_percent(reading.get("soil_raw"))
                 res = source.send_command("WATER")
                 key = ("watering_auto" if src == "autonomous" else "watering_manual") if res["ok"] else "watering_failed"
-                db.add_event(key, src, why, res["detail"], res["ok"])
+                db.add_event(key, src, why, res["detail"], res["ok"], actor=actor)
                 if res["ok"]:
                     S.last_water_ts = time.time()
                     threading.Thread(target=verify_watering, args=(soil_before,), daemon=True).start()
@@ -275,7 +276,7 @@ def create_app(source=None, start_background=True):
                 if reading.get("cliff") and src == "autonomous":
                     return {"ok": False, "detail": "cliff"}
                 res = source.send_command("LIGHT_SEEK")
-                db.add_event("light_seek_started" if res["ok"] else "light_seek_failed", src, why, res["detail"], res["ok"])
+                db.add_event("light_seek_started" if res["ok"] else "light_seek_failed", src, why, res["detail"], res["ok"], actor=actor)
                 if res["ok"]:
                     S.seeking_until = time.time() + config.LIGHT_SEEK_MAX_SEC
                     S.last_light_ts = time.time()
@@ -373,16 +374,6 @@ def create_app(source=None, start_background=True):
         db.add_event("system_started", "system", [], "", True)
 
     # ---------- أمان + CORS ----------
-    def auth(fn):
-        @wraps(fn)
-        def wrapper(*a, **kw):
-            if config.API_TOKEN:
-                sent = request.headers.get("X-Leafy-Token", "")
-                if not hmac.compare_digest(sent, config.API_TOKEN):
-                    return jsonify({"ok": False, "detail": "unauthorized"}), 401
-            return fn(*a, **kw)
-        return wrapper
-
     def limited(fn):
         @wraps(fn)
         def wrapper(*a, **kw):
@@ -408,7 +399,7 @@ def create_app(source=None, start_background=True):
             resp.headers["Cache-Control"] = "no-store"
             resp.headers["Access-Control-Allow-Origin"] = "*"
             resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Leafy-Token"
-            resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+            resp.headers["Access-Control-Allow-Methods"] = "GET, POST, DELETE, OPTIONS"
             S.resp_times.append((time.time() - g.get("t0", time.time())) * 1000)
         return resp
 
@@ -418,14 +409,17 @@ def create_app(source=None, start_background=True):
         return jsonify({"ok": True, "mode": source.mode})
 
     @app.get("/api/status")
+    @auth.require("viewer")
     def api_status():
         return jsonify(full_status())
 
     @app.get("/api/raw")
+    @auth.require("viewer")
     def api_raw():
         return jsonify({"reading": current_reading(), "source": source.info(), "connected": source.connected()})
 
     @app.get("/api/history")
+    @auth.require("viewer")
     def api_history():
         minutes = request.args.get("minutes", default=60, type=float)
         since = time.time() - minutes * 60
@@ -438,10 +432,12 @@ def create_app(source=None, start_background=True):
         return jsonify({"points": pts, "water_events": water_ts})
 
     @app.get("/api/events")
+    @auth.require("viewer")
     def api_events():
         return jsonify({"events": db.events(request.args.get("limit", default=50, type=int))})
 
     @app.get("/api/export/csv")
+    @auth.require("viewer")
     def api_csv():
         out = io.StringIO()
         w = csv.writer(out)
@@ -453,6 +449,7 @@ def create_app(source=None, start_background=True):
                         headers={"Content-Disposition": "attachment; filename=leafy_history.csv"})
 
     @app.get("/api/report/weekly")
+    @auth.require("viewer")
     def api_weekly():
         since = time.time() - 7 * 86400
         return jsonify({
@@ -466,6 +463,7 @@ def create_app(source=None, start_background=True):
         })
 
     @app.get("/api/diagnostics")
+    @auth.require("owner")
     def api_diag():
         def cpu_temp():
             try:
@@ -517,7 +515,7 @@ def create_app(source=None, start_background=True):
 
     @app.post("/api/water")
     @limited
-    @auth
+    @auth.require("owner")
     def api_water():
         r = current_reading() or {}
         s = plant_status.soil_percent(r.get("soil_raw"))
@@ -529,34 +527,38 @@ def create_app(source=None, start_background=True):
 
     @app.post("/api/light-seek")
     @limited
-    @auth
+    @auth.require("owner")
     def api_light():
         return cmd_response(run_command("LIGHT_SEEK", "user", [step("decision", "seek_indirect_light")]))
 
     @app.post("/api/stop")
     @limited
-    @auth
+    @auth.require("owner")
     def api_stop():
         return cmd_response(run_command("STOP", "user"))
 
     @app.post("/api/resume")
     @limited
-    @auth
+    @auth.require("owner")
     def api_resume():
         res = source.send_command("RESUME")
         if res["ok"] or source.mode == "mock":
             S.estop = False
-            db.add_event("resume", "user", [], res["detail"], True)
+            db.add_event("resume", "user", [], res["detail"], True, actor=g.user["username"])
             return jsonify({"ok": True})
         return cmd_response(res)
 
     @app.route("/api/settings", methods=["GET", "POST"])
     @limited
     def api_settings():
+        user = auth.current_user()
+        if user is None:
+            return jsonify({"ok": False, "detail": "unauthorized"}), 401
+        g.user = user
         if request.method == "GET":
             return jsonify(db.get_settings())
-        if config.API_TOKEN and not hmac.compare_digest(request.headers.get("X-Leafy-Token", ""), config.API_TOKEN):
-            return jsonify({"ok": False, "detail": "unauthorized"}), 401
+        if user["role"] != "owner":
+            return jsonify({"ok": False, "detail": "forbidden"}), 403
         body = request.get_json(silent=True) or {}
         cur = db.get_settings()
         for k, v in body.items():
@@ -577,7 +579,7 @@ def create_app(source=None, start_background=True):
             if issues:
                 return jsonify({"ok": False, "detail": "not_ready", "issues": issues}), 409
         db.set_settings(cur)
-        db.add_event("settings_changed", "user", [], json.dumps(body, ensure_ascii=False), True)
+        db.add_event("settings_changed", "user", [], json.dumps(body, ensure_ascii=False), True, actor=g.user["username"])
         return jsonify({"ok": True, "settings": cur})
 
     # ---------- الشات ----------
@@ -586,7 +588,7 @@ def create_app(source=None, start_background=True):
 
     @app.post("/api/chat")
     @limited
-    @auth
+    @auth.require("viewer")
     def api_chat():
         body = request.get_json(silent=True) or {}
         q = (body.get("message") or "").strip()
@@ -595,6 +597,11 @@ def create_app(source=None, start_background=True):
             return jsonify({"reply": "؟" if lang == "ar" else "Please ask me something!"}), 400
 
         actions = []
+        owners = ", ".join(u["display_name"] for u in db.list_users() if u["role"] == "owner") or "-"
+        if (WATER_RE.search(q) or LIGHT_RE.search(q)) and g.user["role"] != "owner":
+            return jsonify({"reply": (f"بس مالكيني ({owners}) بقدروا يتحكموا فيّ. بقدر أخبرك عن حالتي." if lang == "ar"
+                                      else f"Only my owners ({owners}) can control me. I can tell you how I'm doing, though."),
+                            "actions": []})
         if WATER_RE.search(q):
             res = run_command("WATER", "chat", [step("decision", "water_chat")])
             actions.append({"cmd": "WATER", **res})
@@ -614,7 +621,8 @@ def create_app(source=None, start_background=True):
         bat = s["battery"]["percent"] if s["battery"] else "unavailable"
         events = "; ".join(f'{e["text_key"]}({e["result"]})' for e in db.events(5)) or "none"
         system = (
-            f"You are Umm Mahmoud, a friendly Golden Pothos plant inside the Leafy robot. Reply in {'Arabic' if lang == 'ar' else 'English'}, short and warm. "
+            f"You are Umm Mahmoud, a friendly Golden Pothos plant inside the Leafy robot. Your owners are: {owners}. "
+            f"You are talking with {g.user['display_name']} (role: {g.user['role']}); address them by name sometimes. Reply in {'Arabic' if lang == 'ar' else 'English'}, short and warm. "
             "Use ONLY the readings below. Never invent readings. Never claim you performed an action; actions are done by the system and reported separately. "
             f"Readings: connected={s['connected']}, mode={s['mode']}, soil_moisture={val('soil')}%, light={val('light')}%, "
             f"temperature={val('temperature')}C, air_humidity={val('humidity')}%, water_tank_ok={s['water_ok']}, battery={bat}, "
@@ -640,6 +648,7 @@ def create_app(source=None, start_background=True):
 
     # ---------- الكاميرا ----------
     @app.get("/api/camera/stream")
+    @auth.require("viewer")
     def api_camera_stream():
         if cv2 is None:
             return jsonify({"ok": False, "detail": "opencv_missing"}), 503
@@ -649,6 +658,7 @@ def create_app(source=None, start_background=True):
         )
 
     @app.get("/api/camera/snapshot")
+    @auth.require("viewer")
     def api_camera_snapshot():
         frame = camera.grab_frame()
         if frame is None:
@@ -660,7 +670,7 @@ def create_app(source=None, start_background=True):
 
     @app.post("/api/camera/analyze")
     @limited
-    @auth
+    @auth.require("viewer")
     def api_camera_analyze():
         body = request.get_json(silent=True) or {}
         lang = "ar" if body.get("language") == "ar" else "en"
@@ -680,8 +690,70 @@ def create_app(source=None, start_background=True):
             "ts": time.time(),
         })
 
+    # ---------- الحسابات ----------
+    @app.post("/api/login")
+    def api_login():
+        b = request.get_json(silent=True) or {}
+        res = auth.login(request.remote_addr, b.get("username", ""), b.get("password", ""))
+        if res == "rate_limited":
+            return jsonify({"ok": False, "detail": "rate_limited"}), 429
+        if res is None:
+            return jsonify({"ok": False, "detail": "invalid_credentials"}), 401
+        token, user = res
+        return jsonify({"ok": True, "token": token, "user": user})
+
+    @app.get("/api/me")
+    @auth.require("viewer")
+    def api_me():
+        return jsonify({"ok": True, "user": g.user})
+
+    @app.post("/api/logout")
+    @auth.require("viewer")
+    def api_logout():
+        auth.logout()
+        return jsonify({"ok": True})
+
+    @app.post("/api/password")
+    @auth.require("viewer")
+    def api_password():
+        b = request.get_json(silent=True) or {}
+        if g.user["username"] == "admin":
+            return jsonify({"ok": False, "detail": "forbidden"}), 403
+        err = auth.change_password(g.user["username"], b.get("old", ""), b.get("new", ""))
+        return (jsonify({"ok": False, "detail": err}), 400) if err else jsonify({"ok": True})
+
+    @app.get("/api/users")
+    @auth.require("owner")
+    def api_users():
+        return jsonify({"users": [auth.public(u) for u in db.list_users()]})
+
+    @app.post("/api/users")
+    @limited
+    @auth.require("owner")
+    def api_users_add():
+        b = request.get_json(silent=True) or {}
+        err = auth.create_user(b.get("username", ""), b.get("display_name", ""), b.get("password", ""), "viewer")  # المالكين من الطرفية فقط
+        if err:
+            return jsonify({"ok": False, "detail": err}), (409 if err == "user_exists" else 400)
+        db.add_event("user_added", "user", [], (b.get("username") or "").lower(), True, actor=g.user["username"])
+        return jsonify({"ok": True})
+
+    @app.delete("/api/users/<username>")
+    @limited
+    @auth.require("owner")
+    def api_users_delete(username):
+        u = db.get_user(username.lower())
+        if not u:
+            return jsonify({"ok": False, "detail": "not_found"}), 404
+        if u["role"] == "owner":
+            return jsonify({"ok": False, "detail": "cannot_delete_owner"}), 403
+        db.delete_user(u["username"])
+        db.add_event("user_removed", "user", [], u["username"], True, actor=g.user["username"])
+        return jsonify({"ok": True})
+
     # ---------- mock + frontend ----------
     @app.route("/api/mock/scene", methods=["GET", "POST"])
+    @auth.require("owner")
     def api_mock_scene():
         if not isinstance(source, MockSource):
             return jsonify({"error": "only in mock mode"}), 400
@@ -708,9 +780,9 @@ def create_app(source=None, start_background=True):
 
 
 def main():
-    if not config.API_TOKEN:
-        print("WARNING: LEAFY_TOKEN غير مضبوط — الأوامر بدون حماية (للتجربة فقط).")
     app = create_app()
+    if not any(u["role"] == "owner" for u in db.list_users()):
+        print("WARNING: ما في مالكين! أنشئيهم: python -m backend.users add roaa --name 'رؤى' --role owner")
     print(f"\nLeafy backend: mode='{config.MODE}'  http://<raspberry-ip>:{config.PORT}\n")
     app.run(host=config.HOST, port=config.PORT, threaded=True)
 
