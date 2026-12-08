@@ -2,10 +2,18 @@ import math
 import time
 from . import config
 
-LDR_KEYS = ("fl", "fr", "bl", "br")
+LDR_KEYS = ("fl", "fr", "bl", "br")  # أمامي-يسار، أمامي-يمين، خلفي-يسار، خلفي-يمين
+DIRECTIONS = {
+    "front": ("fl", "fr"),
+    "back": ("bl", "br"),
+    "left": ("fl", "bl"),
+    "right": ("fr", "br"),
+}
 
-def clamp(value, low=0.0, high=100.0):
-    return max(low, min(high, value))
+
+def clamp(v, lo=0.0, hi=100.0):
+    return max(lo, min(hi, v))
+
 
 def soil_percent(raw):
     if raw is None:
@@ -15,123 +23,164 @@ def soil_percent(raw):
         return None
     return round(clamp((config.SOIL_RAW_DRY - raw) / span * 100.0), 1)
 
-def soil_raw_from_percent(percent):
+
+def soil_raw_from_percent(p):
     span = config.SOIL_RAW_DRY - config.SOIL_RAW_WET
-    return config.SOIL_RAW_DRY - span * percent / 100.0
+    return config.SOIL_RAW_DRY - span * p / 100.0
+
+
+def ldr_percent_one(raw):
+    if raw is None:
+        return None
+    raw = max(raw, 1.0)
+    dark, bright = config.LIGHT_RAW_DARK, config.LIGHT_RAW_BRIGHT
+    frac = math.log(dark / raw) / math.log(dark / bright)
+    return round(clamp(frac * 100.0), 1)
+
+
+def light_raw_from_percent(p):
+    dark, bright = config.LIGHT_RAW_DARK, config.LIGHT_RAW_BRIGHT
+    return dark * math.exp(-math.log(dark / bright) * p / 100.0)
+
+
+def ldr_percents(ldr):
+    """قائمة بالترتيب [fl, fr, bl, br] (None إذا ما في قراءة)."""
+    return [ldr_percent_one((ldr or {}).get(k)) for k in LDR_KEYS]
+
 
 def light_percent(ldr):
-    values = [ldr[k] for k in LDR_KEYS if ldr.get(k) is not None]
-    if not values:
+    vals = [v for v in ldr_percents(ldr) if v is not None]
+    return round(sum(vals) / len(vals), 1) if vals else None
+
+
+def direction_percents(pcts):
+    """Front=(fl+fr)/2 ، Back=(bl+br)/2 ، Left=(fl+bl)/2 ، Right=(fr+br)/2"""
+    idx = {k: i for i, k in enumerate(LDR_KEYS)}
+    out = {}
+    for name, (a, b) in DIRECTIONS.items():
+        pair = [pcts[idx[a]], pcts[idx[b]]]
+        pair = [p for p in pair if p is not None]
+        out[name] = round(sum(pair) / len(pair), 1) if pair else None
+    return out
+
+
+def strongest_direction(dirs):
+    valid = {k: v for k, v in dirs.items() if v is not None}
+    return max(valid, key=valid.get) if valid else None
+
+
+def battery_info(volt):
+    if volt is None:
         return None
-    raw = max(sum(values) / len(values), 1.0)
-    dark, bright = config.LIGHT_RAW_DARK, config.LIGHT_RAW_BRIGHT
-    fraction = math.log(dark / raw) / math.log(dark / bright)
-    return round(clamp(fraction * 100.0), 1)
+    span = config.BATTERY_FULL_V - config.BATTERY_EMPTY_V
+    pct = round(clamp((volt - config.BATTERY_EMPTY_V) / span * 100.0))
+    return {"percent": pct, "voltage": round(volt, 2), "charging": None}  # charging غير معروف بدون حساس
 
-def light_raw_from_percent(percent):
-    dark, bright = config.LIGHT_RAW_DARK, config.LIGHT_RAW_BRIGHT
-    return dark * math.exp(-math.log(dark / bright) * percent / 100.0)
 
-LABELS = {
-    "soil": {"low": "جافة", "ok": "مناسبة", "high": "مبلولة كثير"},
-    "light": {"low": "خافت", "ok": "مناسب", "high": "قوي كثير"},
-    "temperature": {"low": "بارد", "ok": "مناسبة", "high": "حار"},
-    "humidity": {"low": "جاف", "ok": "مناسبة", "high": "رطب كثير"},
-}
-
-def level_of(name, value):
-    if value is None:
+def level_of(name, v):
+    if v is None:
         return None
-    low, high = config.PLANT[name]
-    if value < low:
-        return "low"
-    if value > high:
-        return "high"
-    return "ok"
+    lo, hi = config.PLANT[name]
+    return "low" if v < lo else "high" if v > hi else "ok"
 
-def metric(name, value, unit):
-    if value is None:
+
+def metric(name, v, unit):
+    if v is None:
         return None
-    level = level_of(name, value)
-    low, high = config.PLANT[name]
-    return {
-        "value": round(value, 1),
-        "unit": unit,
-        "level": level,
-        "label": LABELS[name][level],
-        "ideal": [low, high],
-    }
+    lo, hi = config.PLANT[name]
+    return {"value": round(v, 1), "unit": unit, "level": level_of(name, v), "ideal": [lo, hi]}
+
+
+def _band(v, lo, hi, tol):
+    if v is None:
+        return None
+    return 100.0 if lo <= v <= hi else max(0.0, 100.0 - ((lo - v) if v < lo else (v - hi)) / tol * 100.0)
+
+
+def wellness(soil, light, temp, hum):
+    """Environmental Wellness Score (الأوزان تقديرية). الأجزاء الناقصة تُستبعد وتُعاد معايرة الأوزان."""
+    vals = {"soil": soil, "light": light, "temperature": temp, "humidity": hum}
+    parts, wsum, total = {}, 0.0, 0.0
+    for k, v in vals.items():
+        lo, hi = config.PLANT[k]
+        p = _band(v, lo, hi, config.WELLNESS_TOL[k])
+        parts[k] = None if p is None else round(p, 1)
+        if p is not None:
+            w = config.WELLNESS_WEIGHTS[k]
+            wsum += w
+            total += p * w
+    score = round(total / wsum, 1) if wsum else None
+    return {"score": score, "parts": parts}
+
 
 def _problems(soil, light, temp, hum):
-    found = []
-    if soil is not None:
-        low, high = config.PLANT["soil"]
-        if soil < low:
-            sev = 3 if soil < low / 2 else 2
-            found.append(("thirsty", sev, "أنا عطشانة", f"رطوبة التربة {soil:.0f}% وهي أقل من المناسب.", "اسقِ النبتة قليلاً."))
-        elif soil > high:
-            sev = 3 if soil > high + 20 else 2
-            found.append(("flooded", sev, "التربة مبلولة كثير", f"رطوبة التربة {soil:.0f}% وهي أعلى من المناسب.", "أوقف السقاية."))
-    if temp is not None:
-        low, high = config.PLANT["temperature"]
-        if temp > high:
-            sev = 3 if temp > high + 6 else 2
-            found.append(("hot", sev, "الجو حار عليّ", f"الحرارة {temp:.1f}° وهي أعلى من المناسب.", "انقلني لمكان أبرد."))
-        elif temp < low:
-            sev = 3 if temp < low - 6 else 2
-            found.append(("cold", sev, "أشعر بالبرد", f"الحرارة {temp:.1f}° وهي أقل من المناسب.", "انقلني لمكان أدفأ."))
-    if light is not None:
-        low, high = config.PLANT["light"]
-        if light < low:
-            sev = 2 if light < low / 2 else 1
-            found.append(("dark", sev, "أحتاج ضو أكثر", f"الإضاءة {light:.0f}% وهي أقل من المناسب.", "حرّكني لمكان أقرب للنافذة."))
-        elif light > high:
-            found.append(("bright", 1, "الضو قوي عليّ", f"الإضاءة {light:.0f}% وهي أعلى من المناسب.", "ابعدني عن الشمس المباشرة."))
-    if hum is not None:
-        low, high = config.PLANT["humidity"]
-        if hum < low:
-            found.append(("dry_air", 1, "الهواء جاف", f"رطوبة الهواء {hum:.0f}% وهي أقل من المناسب.", "رشّ الماء قرب الأوراق."))
-        elif hum > high:
-            found.append(("humid_air", 1, "الهواء رطب كثير", f"رطوبة الهواء {hum:.0f}% وهي أعلى من المناسب.", "افتح نافذة."))
-    return found
+    out = []
+    def chk(key, val, code_low, code_high, sev_fn):
+        if val is None:
+            return
+        lo, hi = config.PLANT[key]
+        if val < lo:
+            out.append((code_low, sev_fn(val, lo, hi, False)))
+        elif val > hi:
+            out.append((code_high, sev_fn(val, lo, hi, True)))
+    chk("soil", soil, "thirsty", "flooded", lambda v, lo, hi, up: (3 if v > hi + 20 else 2) if up else (3 if v < lo / 2 else 2))
+    chk("temperature", temp, "cold", "hot", lambda v, lo, hi, up: (3 if v > hi + 6 else 2) if up else (3 if v < lo - 6 else 2))
+    chk("light", light, "dark", "bright", lambda v, lo, hi, up: 1 if up else (2 if v < lo / 2 else 1))
+    chk("humidity", hum, "dry_air", "humid_air", lambda v, lo, hi, up: 1)
+    return out
 
-PENALTY = {1: 10, 2: 22, 3: 38}
+
 PRIORITY = ["thirsty", "flooded", "hot", "cold", "dark", "bright", "dry_air", "humid_air"]
 
-def plant_mood(soil, light, temp, hum):
-    problems = _problems(soil, light, temp, hum)
-    if soil is None and light is None and temp is None and hum is None:
-        return {"state": "unknown", "score": None, "headline": "ما في قراءات بعد", "detail": "بانتظار السينسورات.", "tips": []}
-    score = max(0, 100 - sum(PENALTY[p[1]] for p in problems))
-    if not problems:
-        return {"state": "happy", "score": score, "headline": "أنا مرتاحة", "detail": "كل القراءات ضمن المجال المناسب.", "tips": []}
-    problems.sort(key=lambda p: (-p[1], PRIORITY.index(p[0])))
-    main = problems[0]
-    return {"state": main[0], "score": score, "headline": main[2], "detail": main[3], "tips": [{"state": p[0], "text": p[4]} for p in problems]}
+
+def plant_mood(soil, light, temp, hum, wscore):
+    if all(v is None for v in (soil, light, temp, hum)):
+        return {"state": "unknown", "score": None, "problems": []}
+    probs = sorted(_problems(soil, light, temp, hum), key=lambda p: (-p[1], PRIORITY.index(p[0])))
+    return {
+        "state": probs[0][0] if probs else "happy",
+        "score": wscore,
+        "problems": [{"state": s, "severity": sev} for s, sev in probs],
+    }
+
 
 def build_status(reading, mode, connected, now=None):
     now = time.time() if now is None else now
     soil = light = temp = hum = None
     age = None
+    pcts = [None] * 4
+    r = reading or {}
     if reading is not None:
-        soil = soil_percent(reading.get("soil_raw"))
-        light = light_percent(reading.get("ldr", {}))
-        temp = reading.get("temperature")
-        hum = reading.get("humidity")
-        age = round(max(0.0, now - reading["ts"]), 1)
-    mood = plant_mood(soil, light, temp, hum) if connected else {
-        "state": "offline", "score": None, "headline": "ما في اتصال مع الروبوت", "detail": "تأكد من تشغيل البرنامج.", "tips": []
-    }
+        soil = soil_percent(r.get("soil_raw"))
+        pcts = ldr_percents(r.get("ldr", {}))
+        light = light_percent(r.get("ldr", {}))
+        temp, hum = r.get("temperature"), r.get("humidity")
+        age = round(max(0.0, now - r["ts"]), 1)
+    dirs = direction_percents(pcts)
+    w = wellness(soil, light, temp, hum)
+    mood = plant_mood(soil, light, temp, hum, w["score"]) if connected else {
+        "state": "offline", "score": None, "problems": []}
     return {
         "connected": bool(connected),
         "mode": mode,
         "plant_name": config.PLANT["name"],
         "age_sec": age,
         "plant": mood,
+        "wellness": w,
         "metrics": {
             "soil": metric("soil", soil, "%"),
             "light": metric("light", light, "%"),
             "temperature": metric("temperature", temp, "°C"),
             "humidity": metric("humidity", hum, "%"),
         },
+        "ldr_percent": [0.0 if p is None else p for p in pcts],
+        "ldr_available": [p is not None for p in pcts],
+        "direction_percent": dirs,
+        "strongest_direction": strongest_direction(dirs),
+        "pressure": r.get("pressure"),
+        "water_ok": r.get("water_ok"),             # True / False / None (غير متوفر)
+        "battery": battery_info(r.get("battery_v")),
+        "pump": {"running": bool(r.get("pump")) if r.get("pump") is not None else None},
+        "distances": r.get("dist"),
+        "cliff": r.get("cliff"),
     }

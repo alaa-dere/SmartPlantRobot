@@ -1,0 +1,17 @@
+[Unit]
+Description=Leafy backend
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/SmartPlantRobot
+Environment=LEAFY_MODE=serial
+Environment=LEAFY_SERIAL_PORT=/dev/ttyACM0
+Environment=LEAFY_TOKEN=CHANGE_ME_TOKEN
+ExecStart=/usr/bin/python3 -m backend.app
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,37 @@
+{
+    "status": "SUCCESS",
+    "plant_name": "Pothos",
+    "plant_species": "Pothos",
+    "timestamp": "2026-12-08T15:38:21.529735",
+    "assessment": "PREDOMINANTLY_GREEN",
+    "plant_coverage": 40.09,
+    "color_analysis": {
+        "green": 94.79,
+        "yellow": 0.09,
+        "brown": 0.01,
+        "dark": 0.1,
+        "unclassified": 5.0
+    },
+    "spot_analysis": {
+        "possible_spots": 5,
+        "spot_area_percentage": 0.141,
+        "spots_confirmed": false
+    },
+    "observations": [
+        "Most analyzed foliage is green.",
+        "5 possible dark spots detected."
+    ],
+    "recommendations": [
+        "Inspect highlighted regions manually. Some may be shadows or leaf veins."
+    ],
+    "sensor_data_available": false,
+    "assessment_scope": "VISIBLE_FOLIAGE_ONLY",
+    "limitations": [
+        "Color-based visual analysis",
+        "Natural variegation may affect results",
+        "Lighting and shadows may affect results",
+        "Hidden leaves cannot be analyzed",
+        "Disease diagnosis is not confirmed",
+        "Soil moisture is unknown"
+    ]
+}
