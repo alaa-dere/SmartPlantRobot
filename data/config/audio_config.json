@@ -1,0 +1,13 @@
+{
+    "output_mode": "AUTO",
+    "usb_device": "plughw:CARD=F71,DEV=0",
+    "aux_device": "plughw:CARD=Headphones,DEV=0",
+    "tts_mode": "AUTO",
+    "online_voice": "en-US-AnaNeural",
+    "offline_model": "data/voices/en_US-amy-medium.onnx",
+    "rate": "+0%",
+    "pitch": "+0Hz",
+    "volume": "+0%",
+    "cache_enabled": true,
+    "online_timeout": 12
+}

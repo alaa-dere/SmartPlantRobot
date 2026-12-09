@@ -23,12 +23,34 @@ htmlcov/
 # Logs and temporary files
 *.log
 *.tmp
+.cache/
 
 # OS files
 .DS_Store
 Thumbs.db
-*.wav
 
-models/
-*.zip
+# Audio files and temporary audio tests
 *.wav
+audio_tests/
+
+# AI models
+models/
+*.gguf
+*.onnx
+*.pt
+*.pth
+*.safetensors
+
+# Backups
+backups/
+*.zip
+*.img
+*.bak
+*_backup.py
+*_before_*.py
+
+# Local database
+backend/leafy.db
+
+# Generated health data
+src/vision/health_data/

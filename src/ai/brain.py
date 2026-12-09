@@ -10,6 +10,8 @@ from src.ai.response_composer import ResponseComposer
 from src.ai.response_validator import ResponseValidator
 from src.ai.conversation_memory import ConversationMemory
 from src.ai.knowledge_router import KnowledgeRouter
+from src.ai.visual_context import VisualContext
+from src.ai.visual_response import VisualResponseEngine
 
 
 class LeafyBrain:
@@ -31,6 +33,9 @@ class LeafyBrain:
         self.memory = ConversationMemory(max_turns=4)
 
         self.knowledge_router = KnowledgeRouter()
+
+        self.visual_context = VisualContext()
+        self.visual_response = VisualResponseEngine()
 
     # ==========================================
     # PLANT INTELLIGENCE
@@ -146,6 +151,42 @@ class LeafyBrain:
                 answers.append(memory_answer)
                 routes.append("MEMORY_PATH")
                 continue
+
+            # ==================================
+            # VISUAL PATH
+            # ==================================
+
+            visual_intent = self.visual_response.detect(
+                sub_question
+            )
+
+            if visual_intent is not None:
+
+                print("[AI ROUTE] VISUAL PATH")
+                print("[VISUAL INTENT]", visual_intent)
+
+                try:
+                    vision = self.visual_context.get_context()
+
+                    visual_answer = self.visual_response.answer(
+                        visual_intent,
+                        vision
+                    )
+
+                except Exception as error:
+
+                    print("[VISUAL ERROR]", error)
+
+                    visual_answer = (
+                        "I cannot access my saved visual "
+                        "health data right now."
+                    )
+
+                if visual_answer is not None:
+
+                    answers.append(visual_answer)
+                    routes.append("VISUAL_PATH")
+                    continue
 
             # ==================================
             # KNOWLEDGE / RAG PATH

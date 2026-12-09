@@ -50,6 +50,14 @@ class SpeechRecognizer:
             "-m", str(self.model),
             "-f", str(audio_path),
             "-l", "en",
+            "--prompt",
+            (
+                "Leafy is a robotic Pothos plant. "
+                "Plant health, yellow leaves, brown leaves, "
+                "dark spots, soil moisture, temperature, "
+                "humidity, water tank, light sensors, "
+                "camera scan, health warnings, monitoring."
+            ),
             "-t", str(self.threads),
             "-nt",
             "-otxt",

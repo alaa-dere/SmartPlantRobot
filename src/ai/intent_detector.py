@@ -77,6 +77,27 @@ class IntentDetector:
         ):
             return "GENERAL"
 
+        # Extended personal sensor questions
+
+        if has(
+            r"\bare you (?:too )?(?:hot|cold|warm)\b"
+        ):
+            return "TEMPERATURE_VALUE"
+
+        if has(
+            r"\byour water level\b"
+            r"|\bhow much water do you have\b"
+            r"|\bdo you have water in your tank\b"
+        ):
+            return "TANK_STATUS"
+
+        if has(
+            r"\bdo you have enough (?:light|sunlight)\b"
+            r"|\bdo you need (?:more )?(?:light|sunlight)\b"
+            r"|\bare you getting enough (?:light|sunlight)\b"
+        ):
+            return "LIGHT_REASON"
+
         # Numeric humidity
         if has(r"\bhumidity\b") and has(
             r"\b(percentage|percent|exact|"
