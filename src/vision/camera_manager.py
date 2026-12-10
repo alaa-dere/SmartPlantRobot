@@ -29,6 +29,32 @@ class CameraManager:
 
     def connect(self):
 
+        reconnecting = getattr(
+            self, "_connected_before", False
+        )
+
+        if reconnecting:
+
+            print(
+                "[CAMERA] Full reconnection initialization",
+                flush=True
+            )
+
+            if not self._connect_once():
+                return False
+
+            self.release()
+            time.sleep(2)
+
+        success = self._connect_once()
+
+        if success:
+            self._connected_before = True
+
+        return success
+
+    def _connect_once(self):
+
         self.release()
 
         if not os.path.exists(self.camera_path):
