@@ -54,3 +54,9 @@ backend/leafy.db
 
 # Generated health data
 src/vision/health_data/
+# Leafy runtime and voice recordings
+data/runtime/
+data/voice_tests/
+data/logs/
+__pycache__/
+*.pyc
