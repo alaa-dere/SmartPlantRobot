@@ -8,6 +8,8 @@ from src.voice.microphone import Microphone
 from src.voice.speech_recognizer import SpeechRecognizer
 from src.voice.tts_manager import TextToSpeechManager
 from src.ai.brain import LeafyBrain
+from src.system.task_guard import TaskBlockedError
+from src.voice.voice_command_router import VoiceCommandRouter
 
 
 class LeafyVoiceConversation:
@@ -20,10 +22,12 @@ class LeafyVoiceConversation:
         )
 
         self.recognizer = SpeechRecognizer(
-            threads=4
+            threads=2
         )
 
         self.brain = LeafyBrain()
+
+        self.command_router = VoiceCommandRouter()
 
         self.tts = TextToSpeechManager()
 
@@ -94,13 +98,9 @@ class LeafyVoiceConversation:
                 folder / "raw.wav"
             )
 
-            self.set_state("PREPROCESSING")
+            processed = raw_audio
 
-            processed = self.microphone.preprocess(
-                raw_audio,
-                folder / "processed.wav",
-                mode="denoised"
-            )
+            print("[VOICE] Using original audio")
 
             self.set_state("TRANSCRIBING")
 
@@ -130,6 +130,28 @@ class LeafyVoiceConversation:
 
         self.set_state("THINKING")
 
+        action_start = time.perf_counter()
+
+        action = self.command_router.handle(question)
+
+        if action is not None:
+
+            print("[AI ROUTE] ACTION_PATH")
+            print("[ACTION]", action["intent"])
+
+            print("\nLeafy:", action["answer"])
+
+            print(
+                "[ACTION TIME]",
+                round(
+                    time.perf_counter() - action_start,
+                    3
+                ),
+                "seconds"
+            )
+
+            return action["answer"]
+
         result = self.brain.chat(
             question=question,
             conditions={},
@@ -158,7 +180,7 @@ class LeafyVoiceConversation:
         print("\n===== LEAFY VOICE CONVERSATION =====")
 
         print("Microphone: USB PnP Sound Device")
-        print("Speech recognition: Whisper Tiny")
+        print("Speech recognition: Whisper Base Q5_1")
         print("Main voice: Ana Neural")
         print("Offline voice: Piper Amy")
         print("Press Ctrl+C to exit.")
@@ -233,6 +255,23 @@ class LeafyVoiceConversation:
                 print("\nStopping Leafy...")
 
                 break
+
+            except TaskBlockedError as error:
+
+                self.set_state("PROTECTION_WAIT")
+
+                print(
+                    "[SYSTEM PROTECTION]",
+                    str(error),
+                    flush=True
+                )
+
+                print(
+                    "Heavy AI operation deferred.",
+                    flush=True
+                )
+
+                time.sleep(3)
 
             except Exception as error:
 

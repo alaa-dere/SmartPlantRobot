@@ -1,4 +1,6 @@
 import cv2
+
+cv2.setNumThreads(2)
 import time
 import threading
 import numpy as np
@@ -108,6 +110,7 @@ def camera_worker():
     count = 0
     faces = []
 
+    previous_rotation = None
     previous_connection = None
     previous_state = None
 
@@ -116,8 +119,41 @@ def camera_worker():
         while not stop_event.is_set():
 
             success, frame = manager.read()
+
+            rotation_changed = False
+
+            if success:
+                current_rotation = manager.orientation.rotation
+
+                rotation_changed = (
+                    previous_rotation is not None
+                    and current_rotation != previous_rotation
+                )
+
+                previous_rotation = current_rotation
+
+                if rotation_changed:
+                    faces = []
+                    count = 0
+                    tracker.reset()
+                    previous_state = None
+
+                    print(
+                        "[VISION] Orientation changed:",
+                        current_rotation,
+                        flush=True
+                    )
+
             with condition:
                 if success:
+                    if rotation_changed:
+                        raw_epoch += 1
+                        vision_state.update({
+                            "person_present": None,
+                            "face_count": 0,
+                            "face_position": "NONE",
+                            "faces": []
+                        })
                     latest_raw_frame = frame.copy()
                     latest_raw_time = time.monotonic()
                 else:
@@ -700,6 +736,22 @@ def get_vision_status():
     return jsonify(state)
 
 
+import sys
+from pathlib import Path as SystemPath
+
+sys.path.insert(
+    0,
+    str(SystemPath(__file__).resolve().parents[2])
+)
+
+from src.system.task_guard import (
+    ai_task_guard,
+    TaskBlockedError
+)
+
+from src.system.resource_manager import resource_manager
+
+
 def collect_scan_frames(detector, automatic=False):
     """Collect five distinct fresh snapshots, with no second camera open."""
     checker = ImageQualityChecker()
@@ -748,12 +800,29 @@ def scan_plant():
     if not scan_session_lock.acquire(blocking=False):
         return jsonify({"status": "FAILED", "message": "Another scan is running"}), 409
     try:
-        frames, reason = collect_scan_frames(FaceDetector())
-        if reason:
-            code = 503 if reason in ("CAMERA_DISCONNECTED", "CAMERA_INTERRUPTED", "NOT_ENOUGH_FRESH_FRAMES", "SERVER_STOPPING") else 422
-            return jsonify({"status": "FAILED", "message": reason}), code
-        result = health_scanner.scan_multiple(frames)
-        return jsonify(result)
+        with ai_task_guard.protect("VISION_MANUAL"):
+
+            frames, reason = collect_scan_frames(FaceDetector())
+
+            if reason:
+                code = 503 if reason in ("CAMERA_DISCONNECTED", "CAMERA_INTERRUPTED", "NOT_ENOUGH_FRESH_FRAMES", "SERVER_STOPPING") else 422
+                return jsonify({"status": "FAILED", "message": reason}), code
+
+            protection = resource_manager.get_status()
+
+            if not protection["heavy_tasks_allowed"]:
+                raise TaskBlockedError(protection["status"])
+
+            result = health_scanner.scan_multiple(frames)
+            return jsonify(result)
+
+    except TaskBlockedError as error:
+
+        return jsonify({
+            "status": "FAILED",
+            "message": str(error),
+            "protection_active": True
+        }), 503
     except Exception as error:
         app.logger.exception("Manual scan failed")
         return jsonify({"status": "FAILED", "message": str(error)}), 500
@@ -796,13 +865,37 @@ def automatic_worker():
             if status["enabled"] and status["next_scan_seconds"] <= 0:
                 if scan_session_lock.acquire(blocking=False):
                     try:
-                        frames, reason = collect_scan_frames(detector, automatic=True)
-                        if not stop_event.is_set() and reason != "MONITOR_DISABLED":
-                            auto_monitor.update(
-                                frames[0] if frames else None,
-                                camera_connected=reason != "CAMERA_DISCONNECTED",
-                                frames=frames, skip_reason=reason
+                        with ai_task_guard.protect("VISION_AUTO"):
+
+                            frames, reason = collect_scan_frames(
+                                detector,
+                                automatic=True
                             )
+
+                            protection = resource_manager.get_status()
+
+                            if not protection["heavy_tasks_allowed"]:
+                                raise TaskBlockedError(
+                                    protection["status"]
+                                )
+
+                            if not stop_event.is_set() and reason != "MONITOR_DISABLED":
+                                auto_monitor.update(
+                                    frames[0] if frames else None,
+                                    camera_connected=reason != "CAMERA_DISCONNECTED",
+                                    frames=frames,
+                                    skip_reason=reason
+                                )
+
+                    except TaskBlockedError as error:
+
+                        print(
+                            "[AUTO HEALTH] Deferred:",
+                            error,
+                            flush=True
+                        )
+
+                        stop_event.wait(5)
                     finally:
                         scan_session_lock.release()
         except Exception as error:
@@ -810,6 +903,14 @@ def automatic_worker():
             if stop_event.wait(2):
                 break
         stop_event.wait(0.25)
+
+
+@app.route("/system/status")
+def system_hardware_status():
+
+    return jsonify(
+        resource_manager.get_status()
+    )
 
 
 @app.route("/auto_health/status")

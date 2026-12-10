@@ -3,6 +3,11 @@ import time
 import re
 import urllib.request
 
+from src.system.task_guard import (
+    ai_task_guard,
+    TaskBlockedError
+)
+
 
 class LLMEngine:
 
@@ -296,6 +301,8 @@ class LLMEngine:
 
                 "num_ctx": 2048,
 
+                "num_thread": 2,
+
                 "num_predict": max_tokens,
 
                 "seed": 42
@@ -329,12 +336,16 @@ class LLMEngine:
 
         try:
 
-            with urllib.request.urlopen(
-                request,
-                timeout=180
-            ) as response:
+            with ai_task_guard.protect("OLLAMA"):
 
-                result = json.load(response)
+                print("[PROTECTION] OLLAMA: ALLOWED")
+
+                with urllib.request.urlopen(
+                    request,
+                    timeout=180
+                ) as response:
+
+                    result = json.load(response)
 
             answer = result.get(
                 "response", ""
@@ -414,6 +425,19 @@ class LLMEngine:
         # ======================================
         # ERROR HANDLING
         # ======================================
+
+        except TaskBlockedError as error:
+
+            print("[PROTECTION] OLLAMA BLOCKED:", error)
+
+            return {
+                "success": False,
+                "answer": (
+                    "I need a little break to protect "
+                    "my computer. Please try again shortly."
+                ),
+                "error": str(error)
+            }
 
         except Exception as error:
 

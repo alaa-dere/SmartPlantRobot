@@ -1,4 +1,6 @@
 import subprocess
+
+from src.system.protected_process import run_protected
 import time
 from pathlib import Path
 
@@ -14,7 +16,7 @@ class SpeechRecognizer:
         )
 
         self.model = (
-            self.base / "models/ggml-tiny.en.bin"
+            self.base / "models/ggml-base.en-q5_1.bin"
         )
 
         self.threads = threads
@@ -45,24 +47,20 @@ class SpeechRecognizer:
 
         print("[VOICE] Recognizing speech...")
 
-        result = subprocess.run([
+        result = run_protected([
             str(self.executable),
             "-m", str(self.model),
             "-f", str(audio_path),
             "-l", "en",
             "--prompt",
             (
-                "Leafy is a robotic Pothos plant. "
-                "Plant health, yellow leaves, brown leaves, "
-                "dark spots, soil moisture, temperature, "
-                "humidity, water tank, light sensors, "
-                "camera scan, health warnings, monitoring."
+                'Leafy, Pothos. Scan your leaves. Start monitoring. Stop monitoring. Do you have dark spots? Check your soil moisture. Is your camera working? Yellow leaves, brown leaves, sunlight, water, sensors and plant health.'
             ),
             "-t", str(self.threads),
             "-nt",
             "-otxt",
             "-of", str(output_base)
-        ], capture_output=True, text=True, timeout=120)
+        ], task_name="WHISPER", timeout=120)
 
         if result.returncode != 0:
             raise RuntimeError(result.stderr)
@@ -82,5 +80,5 @@ class SpeechRecognizer:
             "success": bool(text),
             "text": text,
             "processing_seconds": round(elapsed, 3),
-            "model": "whisper-tiny.en"
+            "model": "whisper-base.en-q5_1"
         }
