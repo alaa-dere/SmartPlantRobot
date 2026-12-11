@@ -2,6 +2,7 @@ import re
 import time
 
 from src.voice.vision_controller import VisionController
+from src.voice.command_recovery import SmartCommandRecovery
 
 
 class VoiceCommandRouter:
@@ -66,6 +67,7 @@ class VoiceCommandRouter:
     def __init__(self):
 
         self.vision = VisionController()
+        self.recovery = SmartCommandRecovery()
         self.pending_monitoring = False
         self.confirmation_deadline = 0
 
@@ -99,6 +101,17 @@ class VoiceCommandRouter:
 
             if text in phrases:
                 return intent
+
+        recovered = self.recovery.recover(text)
+
+        if recovered is not None:
+
+            print(
+                "[COMMAND RECOVERY]",
+                recovered
+            )
+
+            return recovered["intent"]
 
         return None
 

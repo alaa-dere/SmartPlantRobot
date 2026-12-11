@@ -1,6 +1,10 @@
 import time
 import re
 import tempfile
+import sys
+
+from src.voice.automatic_recorder import AutomaticRecorder
+from src.system.resource_manager import resource_manager
 
 from pathlib import Path
 
@@ -34,6 +38,10 @@ class LeafyVoiceConversation:
         self.running = True
 
         self.turns = 0
+
+        self.automatic_mode = "--manual" not in sys.argv
+
+        self.automatic_recorder = AutomaticRecorder()
 
     def set_state(self, state):
 
@@ -94,9 +102,20 @@ class LeafyVoiceConversation:
 
             self.set_state("LISTENING")
 
-            raw_audio = self.microphone.record(
-                folder / "raw.wav"
-            )
+            if self.automatic_mode:
+
+                raw_audio = self.automatic_recorder.record(
+                    folder / "raw.wav"
+                )
+
+            else:
+
+                raw_audio = self.microphone.record(
+                    folder / "raw.wav"
+                )
+
+            if raw_audio is None:
+                return None
 
             processed = raw_audio
 
@@ -183,6 +202,12 @@ class LeafyVoiceConversation:
         print("Speech recognition: Whisper Base Q5_1")
         print("Main voice: Ana Neural")
         print("Offline voice: Piper Amy")
+        print(
+            "Listening mode:",
+            "AUTOMATIC" if self.automatic_mode
+            else "MANUAL"
+        )
+
         print("Press Ctrl+C to exit.")
 
         self.speak(
@@ -195,12 +220,28 @@ class LeafyVoiceConversation:
 
                 self.set_state("READY")
 
-                command = input(
-                    "\nPress ENTER to speak, or type exit: "
-                ).strip().lower()
+                status = resource_manager.get_status()
 
-                if command in ("exit", "quit"):
-                    break
+                if not status["heavy_tasks_allowed"]:
+
+                    self.set_state("PROTECTION_WAIT")
+
+                    print(
+                        "[PROTECTION]",
+                        status["status"]
+                    )
+
+                    time.sleep(5)
+                    continue
+
+                if not self.automatic_mode:
+
+                    command = input(
+                        "\\nPress ENTER to speak, or type exit: "
+                    ).strip().lower()
+
+                    if command in ("exit", "quit"):
+                        break
 
                 start = time.perf_counter()
 
