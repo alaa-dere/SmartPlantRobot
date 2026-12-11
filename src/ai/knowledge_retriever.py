@@ -62,30 +62,62 @@ class KnowledgeRetriever:
 
         score = 0
 
+        generic = {
+            "plant",
+            "plants",
+            "water",
+            "light",
+            "growth",
+            "energy",
+            "species",
+            "temperature",
+            "humidity"
+        }
+
+        matched = set()
+
         for keyword in entry["keywords"]:
 
             keyword = self.normalize(keyword)
 
-            pattern = (
-                r"\b"
-                + re.escape(keyword)
-                + r"\b"
-            )
+            if not keyword or keyword in matched:
+                continue
 
-            if re.search(pattern, question):
+            pattern = r"\b" + re.escape(keyword) + r"\b"
 
-                words = len(keyword.split())
+            if not re.search(pattern, question):
+                continue
 
-                score += words * 2
+            matched.add(keyword)
+
+            words = len(keyword.split())
+
+            if keyword in generic:
+                score += 1
+
+            elif words >= 2:
+                score += words * 3
+
+            else:
+                score += 3
 
         topic = self.normalize(entry["topic"])
 
-        if re.search(
+        if topic and re.search(
             r"\b" + re.escape(topic) + r"\b",
             question
         ):
-
             score += 5
+
+        if (
+            score >= 3
+            and entry.get("species") == "Pothos"
+            and re.search(
+                r"\b(pothos|epipremnum)\b",
+                question
+            )
+        ):
+            score += 3
 
         return score
 
@@ -104,7 +136,7 @@ class KnowledgeRetriever:
                 entry
             )
 
-            if score > 0:
+            if score >= 3:
 
                 result = {
                     "id": entry["id"],

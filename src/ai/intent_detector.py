@@ -118,6 +118,15 @@ class IntentDetector:
         ):
             return "TANK_STATUS"
 
+        # Exact soil moisture measurement
+        if has(r"\bsoil\b") and has(
+            r"\b(moisture|humidity)\b"
+        ) and has(
+            r"\b(exact|percentage|percent|reading)\b"
+        ):
+
+            return "SOIL_MOISTURE_VALUE"
+
         # Soil condition
         if has(r"\bsoil\b") and has(
             r"\b(moisture|wet|dry|"
@@ -144,6 +153,25 @@ class IntentDetector:
             r"|how is your health"
         ):
             return "PLANT_HEALTH"
+
+        # Extended social conversation
+        if re.fullmatch(
+            r"(?:how are you(?: today| doing)?|"
+            r"how is your day|"
+            r"do you like me|"
+            r"do you love me|"
+            r"are you happy|"
+            r"are you sad|"
+            r"are you excited|"
+            r"do you have feelings|"
+            r"are you lonely|"
+            r"do you miss me|"
+            r"thank you|thanks|"
+            r"nice to meet you|"
+            r"good to see you)[?!.]?",
+            text
+        ):
+            return "SOCIAL"
 
         # Social and creative conversation
         if has(

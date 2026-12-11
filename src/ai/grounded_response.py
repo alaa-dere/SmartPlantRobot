@@ -106,6 +106,13 @@ class GroundedResponseEngine:
         # SOIL
         # =====================================
 
+        if intent == "SOIL_MOISTURE_VALUE":
+
+            return (
+                "I don't have a verified soil moisture "
+                "percentage available right now."
+            )
+
         if intent == "SOIL_STATUS":
 
             replies = {

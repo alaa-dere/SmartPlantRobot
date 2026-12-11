@@ -20,7 +20,7 @@ class ContextBuilder:
             "data_source": source,
 
             "plant_profile": plant_profile or {
-                "species": None
+                "species": "Pothos"
             },
 
             "sensor_values": sensor_values or {},

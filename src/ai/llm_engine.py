@@ -1,7 +1,14 @@
 import json
 import time
 import re
+import os
 import urllib.request
+
+from src.ai.response_budget import ResponseBudget
+
+from src.ai.answer_quality import AnswerQuality
+
+from src.ai.conversation_context import ConversationContext
 
 from src.system.task_guard import (
     ai_task_guard,
@@ -11,283 +18,354 @@ from src.system.task_guard import (
 
 class LLMEngine:
 
+    SYSTEM = (
+        "You are Leafy, a friendly robotic Pothos plant. "
+        "Speak English in first person. "
+        "Leafy is your name, not the user's. "
+        "Be warm, playful and accurate. "
+        "Answer directly in 1 or 2 short sentences. "
+        "Never invent sensor readings, memories, "
+        "visual observations or completed actions. "
+        "Missing data is unknown. "
+        "Do not diagnose disease. "
+        "Return only the spoken reply."
+    )
+
     def __init__(self, model="leafy:v3"):
 
         self.model = model
+        self.conversation_context = ConversationContext()
 
         self.api_url = (
             "http://127.0.0.1:11434/api/generate"
         )
 
-    # ==========================================
-    # CONTEXT COMPRESSION
-    # ==========================================
+        self.num_threads = int(
+            os.environ.get("LEAFY_AI_THREADS", "2")
+        )
+
+    # =====================================
+    # REMOVE EMPTY CONTEXT VALUES
+    # =====================================
+
+    def clean_context(self, value):
+
+        if isinstance(value, dict):
+
+            result = {}
+
+            for key, item in value.items():
+
+                cleaned = self.clean_context(item)
+
+                if cleaned not in (None, {}, []):
+                    result[key] = cleaned
+
+            return result
+
+        if isinstance(value, list):
+
+            return [
+                self.clean_context(item)
+                for item in value
+            ]
+
+        return value
+
+    # =====================================
+    # COMPACT PLANT CONTEXT
+    # =====================================
 
     def compact_context(self, context):
 
-        decision = context.get("decision", {})
+        decision = context.get("decision") or {}
 
-        return {
-            "source": context.get("data_source"),
+        compact = {
 
-            "state": context.get("current_condition"),
+            "source":
+                context.get("data_source"),
 
-            "environment": context.get("environment"),
+            "state":
+                context.get("current_condition"),
 
-            "measurements": context.get("sensor_values"),
+            "environment":
+                context.get("environment"),
 
-            "needs": context.get("needs"),
+            "measurements":
+                context.get("sensor_values"),
 
-            "problems": context.get("problems"),
+            "needs":
+                context.get("needs"),
 
-            "watering": context.get(
-                "watering_assessment"
-            ),
+            "problems":
+                context.get("problems"),
 
-            "primary_action": decision.get(
-                "primary_action"
-            ),
+            "watering":
+                context.get("watering_assessment"),
 
-            "blocked_actions": decision.get(
-                "blocked_actions"
-            ),
+            "primary_action":
+                decision.get("primary_action"),
 
-            "completed_actions": context.get(
-                "completed_actions"
-            ),
+            "blocked_actions":
+                decision.get("blocked_actions"),
 
-            "vision": context.get(
-                "vision_observation"
-            ),
+            "completed_actions":
+                context.get("completed_actions"),
 
-            "species": context.get(
-                "plant_profile", {}
-            ).get("species")
+            "vision":
+                context.get("vision_observation"),
+
+            "species":
+                (context.get("plant_profile") or {})
+                .get("species")
         }
 
-    # ==========================================
-    # LLM GENERATION
-    # ==========================================
+        return self.clean_context(compact)
 
-    def ask(self, question, context, mode="GENERAL"):
+    # =====================================
+    # CONVERSATION MEMORY
+    # =====================================
 
-        # ======================================
-        # KNOWLEDGE MODE - RAG
-        # ======================================
-
-        if mode == "KNOWLEDGE":
-
-            knowledge = context.get(
-                "retrieved_knowledge", []
-            )
-
-            facts = "\n".join(
-                f"- {item['content']}"
-                for item in knowledge
-            )
-
-            prompt = (
-                "You are Leafy, a robotic plant "
-                "companion.\n"
-
-                "Answer the scientific question "
-                "using only the reference facts.\n\n"
-
-                "REFERENCE FACTS:\n"
-                + facts +
-
-                "\n\nQUESTION:\n"
-                + question +
-
-                "\n\nAnswer in one or two complete sentences. "
-                "Use no more than 35 words. "
-                "Do not add facts beyond the references. "
-                "Do not invent measurements, "
-                "diagnoses or watering schedules. "
-                "If the facts are insufficient, "
-                "say so.\n"
-
-                "ANSWER:"
-            )
-
-        # ======================================
-        # SOCIAL MODE
-        # ======================================
-
-        elif mode == "SOCIAL":
-
-            prompt = (
-                "You are Leafy, a cute robotic "
-                "plant companion.\n"
-
-                "This is a casual social conversation.\n"
-
-                "You may tell jokes, create fictional "
-                "stories and express playful feelings.\n"
-
-                "Be creative, warm and natural.\n"
-
-                "Do not invent real sensor readings, "
-                "physical actions or memories.\n"
-
-                "Keep your answer short.\n"
-
-                "User: " + question + "\n"
-
-                "Leafy:"
-            )
-
-        # ======================================
-        # GENERAL MODE
-        # ======================================
-
-        else:
-
-            compact = self.compact_context(
-                context
-            )
-
-            prompt = (
-                "Plant facts:\n"
-
-                + json.dumps(
-                    compact,
-                    separators=(",", ":")
-                )
-
-                + "\nQuestion: "
-                + question
-
-                + "\nUse only relevant facts. "
-                  "Missing values are unknown. "
-                  "Do not invent measurements "
-                  "or symptoms. "
-                  "Reply briefly as Leafy."
-            )
-
-        # ======================================
-        # DYNAMIC RESPONSE LENGTH
-        # ======================================
-
-        max_tokens = 60
-
-        if mode == "KNOWLEDGE":
-
-            max_tokens = 60
-
-        if mode == "SOCIAL":
-
-            if "story" in question.lower():
-
-                max_tokens = 90
-
-                prompt = (
-                    "Tell a complete fictional mini-story "
-                    "about plants in 2 short sentences. "
-                    "Maximum 25 words.\n\n"
-
-                    "Example:\n"
-
-                    "A cactus wanted a hug, but everyone "
-                    "was scared of its spikes. "
-                    "So it became a professional "
-                    "high-five coach!\n\n"
-
-                    "Now tell a different funny mini-story.\n"
-
-                    "User: " + question + "\n"
-
-                    "Leafy:"
-                )
-
-        # ======================================
-        # SELECTIVE MEMORY RETRIEVAL
-        # ======================================
+    def select_memory(self, question, context):
 
         memory = context.get(
-            "conversation_memory", {}
-        )
+            "conversation_memory"
+        ) or {}
 
-        user_facts = memory.get(
-            "user_facts", {}
-        )
-
+        facts = memory.get("user_facts") or {}
         recent = memory.get(
-            "recent_conversation", []
-        )
+            "recent_conversation"
+        ) or []
 
-        question_lower = question.lower()
+        selected = {}
 
-        selected_memory = {}
+        text = question.lower()
 
-        # Retrieve user name
+        if facts.get("name"):
+            selected["user_name"] = facts["name"]
 
         if re.search(
-            r"\b(my name|about me|remember me)\b",
-            question_lower
+            r"\b(color|colour|about me)\b",
+            text
         ):
 
-            selected_memory["name"] = (
-                user_facts.get("name")
-            )
+            if facts.get("favorite_color"):
 
-        # Retrieve favorite color
-
-        if re.search(
-            r"\b(favou?rite colou?r|about me)\b",
-            question_lower
-        ):
-
-            selected_memory["favorite_color"] = (
-                user_facts.get("favorite_color")
-            )
-
-        # Retrieve previous conversation
+                selected["favorite_color"] = (
+                    facts["favorite_color"]
+                )
 
         if re.search(
-            r"\b(that|it|this|previous|"
-            r"earlier|you said|last question)\b",
-            question_lower
+            r"\b(that|this|it|earlier|previous|"
+            r"again|remember|you said|last)\b",
+            text
         ):
 
             if recent:
 
-                last_turn = recent[-1]
+                selected["recent"] = [
 
-                selected_memory["previous_turn"] = {
-                    "user": last_turn["user"][:160],
+                    {
+                        "user": item["user"][:160],
+                        "leafy": item["leafy"][:160]
+                    }
 
-                    "leafy": last_turn["leafy"][:160]
-                }
+                    for item in recent[-2:]
+                ]
 
-        # Do not send memory in Knowledge Mode
+        followup = self.conversation_context.select(
+            question,
+            context
+        )
 
-        if selected_memory and mode != "KNOWLEDGE":
+        if followup:
+            selected["recent"] = followup
 
-            prompt += (
-                "\nRelevant conversation memory:\n"
+        elif "recent" in selected:
+            selected.pop("recent")
 
-                + json.dumps(
-                    selected_memory,
-                    separators=(",", ":")
+        return selected
+
+    # =====================================
+    # QUESTION CONTEXT
+    # =====================================
+
+    def is_plant_question(self, question):
+
+        text = question.lower()
+
+        return bool(re.search(
+            r"\b(soil|water|watering|thirsty|"
+            r"temperature|humidity|sunlight|"
+            r"leaves|leaf|tank|sensor|camera|"
+            r"plant|health|light|pothos|"
+            r"your condition)\b",
+            text
+        ))
+
+    # =====================================
+    # PROMPT GENERATION
+    # =====================================
+
+    def build_prompt(
+        self,
+        question,
+        context,
+        mode
+    ):
+
+        if mode == "KNOWLEDGE":
+
+            facts = "\n".join(
+
+                item["content"]
+
+                for item in context.get(
+                    "retrieved_knowledge", []
                 )
-
-                + "\nThese are past conversation details."
-
-                + "\nUse them only when relevant."
-
-                + "\nCurrent plant facts take priority."
-
-                + "\nDo not invent memories."
             )
 
-        # ======================================
-        # OLLAMA API PAYLOAD
-        # ======================================
+            return (
+                "Use only these reference facts:\n"
+                + facts
+                + "\nQuestion: "
+                + question
+                + "\nAnswer briefly without adding facts."
+            )
+
+        memory = self.select_memory(
+            question,
+            context
+        )
+
+        parts = []
+
+        if mode == "SOCIAL":
+
+            parts.append(
+                "Talk naturally as Leafy. "
+                "Playful robot emotions are allowed. "
+                "Fiction is allowed when requested."
+            )
+
+            if "story" in question.lower():
+
+                parts.append(
+                    "Tell a complete mini-story "
+                    "in 2 short sentences."
+                )
+
+        else:
+
+            if self.is_plant_question(question):
+
+                compact = self.compact_context(
+                    context
+                )
+
+                parts.append(
+                    "Verified plant context: "
+                    + json.dumps(
+                        compact,
+                        separators=(",", ":")
+                    )
+                )
+
+            else:
+
+                parts.append(
+                    "Answer the general question accurately. "
+                    "If unsure, say so."
+                )
+
+        if memory:
+
+            parts.append(
+                "Known user information: "
+                + json.dumps(
+                    memory,
+                    separators=(",", ":")
+                )
+            )
+
+        instruction = (
+            self.conversation_context.instruction(
+                question,
+                context
+            )
+        )
+
+        if instruction:
+            parts.append(instruction)
+
+        parts.append("Question: " + question)
+
+        return "\n".join(parts)
+
+    # =====================================
+    # GENERATION
+    # =====================================
+
+    def ask(
+        self,
+        question,
+        context,
+        mode="GENERAL"
+    ):
+
+        mode = self.conversation_context.resolve_mode(
+            question,
+            context,
+            mode
+        )
+
+        prompt = self.build_prompt(
+            question,
+            context,
+            mode
+        )
+
+        temperature = 0.1
+        max_tokens = 48
+
+        if mode == "KNOWLEDGE":
+
+            temperature = 0.0
+            max_tokens = 48
+
+        elif mode == "SOCIAL":
+
+            temperature = 0.3
+            max_tokens = 45
+
+            if re.search(
+                r"\b(story|joke|poem|another)\b",
+                question.lower()
+            ):
+
+                temperature = 0.65
+                max_tokens = 75
+
+        max_tokens = ResponseBudget.get(
+            question,
+            mode
+        )
+
+        if max_tokens >= 80:
+
+            prompt += (
+                "\nAnswer all parts of the question. "
+                "For comparisons, cover both subjects. "
+                "Be concise and finish your answer."
+            )
+
+        print("[RESPONSE BUDGET]", max_tokens)
 
         payload = {
 
             "model": self.model,
+
+            "system": self.SYSTEM,
 
             "prompt": prompt,
 
@@ -297,21 +375,17 @@ class LLMEngine:
 
             "options": {
 
-                "temperature": 0.0,
+                "temperature": temperature,
 
                 "num_ctx": 2048,
 
-                "num_thread": 2,
+                "num_thread": self.num_threads,
 
                 "num_predict": max_tokens,
 
-                "seed": 42
+                "seed": -1 if temperature >= 0.6 else 42
             }
         }
-
-        # ======================================
-        # HTTP REQUEST
-        # ======================================
 
         request = urllib.request.Request(
 
@@ -330,9 +404,18 @@ class LLMEngine:
 
         start = time.perf_counter()
 
-        # ======================================
-        # GENERATE RESPONSE
-        # ======================================
+        print("[LLM MODE]", mode)
+        print("[LLM THREADS]", self.num_threads)
+
+        print(
+            "[SYSTEM CHARS]",
+            len(self.SYSTEM)
+        )
+
+        print(
+            "[PROMPT CHARS]",
+            len(prompt)
+        )
 
         try:
 
@@ -351,37 +434,35 @@ class LLMEngine:
                 "response", ""
             ).strip()
 
+            answer = AnswerQuality.clean(
+                answer,
+                result.get("done_reason")
+            )
+
             if not answer:
 
                 raise ValueError(
-                    "Empty response"
+                    "Empty or incomplete model response"
                 )
-
-            # ==================================
-            # PERFORMANCE METRICS
-            # ==================================
 
             metrics = {
 
                 "load_seconds": round(
                     result.get(
                         "load_duration", 0
-                    ) / 1e9,
-                    2
+                    ) / 1e9, 2
                 ),
 
                 "prompt_seconds": round(
                     result.get(
                         "prompt_eval_duration", 0
-                    ) / 1e9,
-                    2
+                    ) / 1e9, 2
                 ),
 
                 "generation_seconds": round(
                     result.get(
                         "eval_duration", 0
-                    ) / 1e9,
-                    2
+                    ) / 1e9, 2
                 ),
 
                 "prompt_tokens": result.get(
@@ -390,6 +471,10 @@ class LLMEngine:
 
                 "generated_tokens": result.get(
                     "eval_count", 0
+                ),
+
+                "done_reason": result.get(
+                    "done_reason"
                 )
             }
 
@@ -401,10 +486,6 @@ class LLMEngine:
                     indent=2
                 )
             )
-
-            # ==================================
-            # SUCCESSFUL RESPONSE
-            # ==================================
 
             return {
 
@@ -422,24 +503,31 @@ class LLMEngine:
                 "metrics": metrics
             }
 
-        # ======================================
-        # ERROR HANDLING
-        # ======================================
-
         except TaskBlockedError as error:
 
-            print("[PROTECTION] OLLAMA BLOCKED:", error)
+            print(
+                "[PROTECTION] OLLAMA BLOCKED:",
+                error
+            )
 
             return {
+
                 "success": False,
+
                 "answer": (
-                    "I need a little break to protect "
-                    "my computer. Please try again shortly."
+                    "I need a little break to "
+                    "protect my computer."
                 ),
+
                 "error": str(error)
             }
 
         except Exception as error:
+
+            print(
+                "[LLM ERROR]",
+                repr(error)
+            )
 
             return {
 

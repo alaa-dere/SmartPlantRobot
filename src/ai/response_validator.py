@@ -47,6 +47,40 @@ class ResponseValidator:
             return bool(re.search(pattern, text))
 
         # =====================================
+        # USER AND ROBOT IDENTITY
+
+        if re.search(
+            r"\b(my age|how old am i)\b",
+            question.lower()
+        ):
+
+            if has(
+                r"\bi am \d+ years old\b"
+                r"|\bi'm \d+ years old\b"
+            ):
+
+                violations.append(
+                    "IDENTITY_CONFUSION"
+                )
+
+        # Reject unsupported safety claims
+        # about the Pothos plant.
+
+        if re.search(
+            r"\b(pothos|epipremnum)\b",
+            question.lower()
+        ):
+
+            if has(
+                r"\bnot (toxic|poisonous)\b"
+                r"|\bnon.toxic\b"
+                r"|\bsafe (for|to) (cats|dogs|pets)\b"
+            ):
+
+                violations.append(
+                    "UNSAFE_TOXICITY_CLAIM"
+                )
+
         # TEMPERATURE CLAIMS
         # =====================================
 
@@ -191,6 +225,21 @@ class ResponseValidator:
         }
 
     def safe_response(self, violations, context):
+
+        if "UNSAFE_TOXICITY_CLAIM" in violations:
+
+            return (
+                "Pothos is toxic to cats and dogs. "
+                "Keep it away from pets."
+            )
+
+        if "IDENTITY_CONFUSION" in violations:
+
+            return (
+                "I cannot determine your age "
+                "without verified information."
+            )
+
 
         if len(violations) > 1:
             return (

@@ -60,3 +60,13 @@ data/voice_tests/
 data/logs/
 __pycache__/
 *.pyc
+
+/data/memory/
+
+# AI development runtime and backups
+/backups/
+/data/memory/
+/AI_missing_files.txt
+/AI_model_config.txt
+/AI_knowledge_review.txt
+/AI_sensor_integration_review.txt

@@ -115,5 +115,382 @@
         "content": "Indoor plants differ in their light, water and humidity requirements. Care recommendations should be adapted to the plant species and its environment.",
         "source": "Penn State Extension",
         "url": "https://extension.psu.edu/the-argument-for-houseplants"
+    },
+    {
+        "id": "KB009",
+        "topic": "Pothos Identification",
+        "keywords": [
+            "scientific name",
+            "epipremnum aureum",
+            "devils ivy",
+            "pothos identification"
+        ],
+        "content": "Common pothos is Epipremnum aureum, an evergreen climbing plant belonging to the Araceae family.",
+        "source": "North Carolina State University Extension",
+        "url": "https://plants.ces.ncsu.edu/plants/epipremnum-aureum/",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB010",
+        "topic": "Pothos Watering",
+        "keywords": [
+            "how often should i water",
+            "when should i water",
+            "watering frequency",
+            "water pothos",
+            "watering schedule"
+        ],
+        "content": "Water pothos when roughly the top inch of its potting mix has dried. Avoid a fixed watering schedule because drying rates vary.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/the-argument-for-houseplants",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB011",
+        "topic": "Pothos Soil",
+        "keywords": [
+            "best soil",
+            "potting mix",
+            "soil type",
+            "well drained soil",
+            "pothos soil"
+        ],
+        "content": "Pothos needs a growing medium that drains freely rather than remaining saturated.",
+        "source": "North Carolina State University Extension",
+        "url": "https://plants.ces.ncsu.edu/plants/epipremnum-aureum/",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB012",
+        "topic": "Pothos Lighting",
+        "keywords": [
+            "best light",
+            "light requirements",
+            "indirect light",
+            "low light",
+            "sunlight requirements",
+            "direct sunlight",
+            "bright indirect light",
+            "direct sun",
+            "sun exposure",
+            "best lighting"
+        ],
+        "content": "Pothos tolerates relatively low light and grows in indirect light. Strong direct sunlight can damage its foliage.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/the-argument-for-houseplants",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB013",
+        "topic": "Pothos Humidity",
+        "keywords": [
+            "humidity requirements",
+            "dry air",
+            "ideal humidity",
+            "air humidity"
+        ],
+        "content": "Pothos can benefit from increased surrounding humidity. A humidifier is one possible way to raise it.",
+        "source": "North Carolina State University Extension",
+        "url": "https://plants.ces.ncsu.edu/plants/epipremnum-aureum/",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB014",
+        "topic": "Yellow Leaves",
+        "keywords": [
+            "yellow leaves",
+            "leaves turn yellow",
+            "yellowing",
+            "yellow foliage",
+            "unnatural yellowing",
+            "abnormal yellowing",
+            "yellowing leaves",
+            "leaves becoming yellow"
+        ],
+        "content": "Yellow foliage may result from environmental stress, unsuitable watering, inadequate light or other causes. Color alone does not establish the cause.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/diagnosing-poor-plant-health",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB015",
+        "topic": "Brown Leaves",
+        "keywords": [
+            "brown leaves",
+            "leaves turn brown",
+            "brown tips",
+            "browning",
+            "brown edges"
+        ],
+        "content": "Brown foliage can reflect environmental stress or damage. Examine watering, growing conditions and the distribution of symptoms before deciding on a cause.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/diagnosing-poor-plant-health",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB016",
+        "topic": "Wet Soil Problems",
+        "keywords": [
+            "wet soil",
+            "saturated soil",
+            "soggy soil",
+            "overwatered pothos",
+            "too much water"
+        ],
+        "content": "Persistent excess moisture can harm pothos roots and contribute to root rot. Allow the growing medium to dry appropriately before watering again.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/pothos-as-a-houseplant",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB017",
+        "topic": "Dry Soil Assessment",
+        "keywords": [
+            "dry soil",
+            "underwatering",
+            "dehydration",
+            "soil is dry"
+        ],
+        "content": "Check moisture within the potting mix, not just its surface, before deciding whether a plant requires water.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/watering-houseplants",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB018",
+        "topic": "Natural Variegation",
+        "keywords": [
+            "variegation",
+            "natural yellow",
+            "yellow patterns",
+            "white patterns",
+            "golden pothos",
+            "natural yellowing",
+            "natural coloration",
+            "natural leaf color",
+            "normal yellow markings",
+            "natural and unnatural yellowing",
+            "variegated leaves"
+        ],
+        "content": "Some Pothos cultivars naturally have yellow or cream variegation. New or expanding yellowing may indicate stress, but color alone cannot confirm the cause.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/pothos-as-a-houseplant",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB019",
+        "topic": "Pothos Propagation",
+        "keywords": [
+            "propagate",
+            "propagation",
+            "stem cutting",
+            "grow a new pothos",
+            "root in water"
+        ],
+        "content": "Pothos can be propagated using stem sections containing a node. Suitable cuttings can develop roots in water.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/pothos-as-a-houseplant",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB020",
+        "topic": "Plant Toxicity",
+        "keywords": [
+            "toxic",
+            "poisonous",
+            "safe for cats",
+            "safe for dogs",
+            "eat pothos",
+            "pets",
+            "poisonous to cats",
+            "poisonous to dogs",
+            "toxic to cats",
+            "toxic to dogs",
+            "pet safety",
+            "cat ate pothos",
+            "dog ate pothos"
+        ],
+        "content": "Pothos is toxic to cats and dogs. It contains irritating insoluble calcium oxalate crystals. Keep it away from pets and children.",
+        "source": "North Carolina State University Extension",
+        "url": "https://plants.ces.ncsu.edu/plants/epipremnum-aureum/",
+        "species": "Pothos",
+        "critical": true
+    },
+    {
+        "id": "KB021",
+        "topic": "Pothos Pruning",
+        "keywords": [
+            "prune",
+            "pruning",
+            "trim leaves",
+            "cut stems",
+            "remove dead leaves"
+        ],
+        "content": "Prune elongated stems when needed and remove damaged or declining leaves using clean tools.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/houseplants/spring-houseplant-care",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB022",
+        "topic": "Pothos Growth Habit",
+        "keywords": [
+            "climbing",
+            "vine",
+            "trailing",
+            "growth habit",
+            "aerial roots"
+        ],
+        "content": "Pothos produces trailing or climbing vines and can form aerial roots along its stems.",
+        "source": "North Carolina State University Extension",
+        "url": "https://plants.ces.ncsu.edu/plants/epipremnum-aureum/",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB023",
+        "topic": "Root Rot Assessment",
+        "keywords": [
+            "rotting roots",
+            "root rot",
+            "root damage",
+            "unhealthy roots"
+        ],
+        "content": "Excess moisture increases root rot risk. Inspect root condition instead of diagnosing rot from leaf color alone.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/pothos-as-a-houseplant",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB024",
+        "topic": "Sunburn",
+        "keywords": [
+            "sunburn",
+            "leaf scorch",
+            "too much sunlight",
+            "strong direct sunlight",
+            "direct sunlight",
+            "sun damage",
+            "sunlight damage",
+            "burn leaves",
+            "direct sun"
+        ],
+        "content": "Sudden exposure to intense sunlight may scorch the foliage of indoor pothos plants.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/houseplants/spring-houseplant-care",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB025",
+        "topic": "Low Light Symptoms",
+        "keywords": [
+            "leggy growth",
+            "pale foliage",
+            "long stems",
+            "insufficient light"
+        ],
+        "content": "Inadequate illumination may produce pale foliage and excessive spacing between leaf nodes.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/lighting-for-indoor-plants",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB026",
+        "topic": "Pothos Repotting",
+        "keywords": [
+            "repot",
+            "repotting",
+            "bigger pot",
+            "change pot"
+        ],
+        "content": "When repotting houseplants, select a suitable container and growing medium, and ensure that excess irrigation water can drain away.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/repotting-houseplants",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB027",
+        "topic": "Pothos Drainage",
+        "keywords": [
+            "drainage holes",
+            "pot drainage",
+            "standing water",
+            "drain excess water"
+        ],
+        "content": "A container should allow excess irrigation water to escape. Empty collected water rather than allowing the growing medium to remain saturated.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/repotting-houseplants",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB028",
+        "topic": "Plant Pests",
+        "keywords": [
+            "pests",
+            "insects",
+            "spider mites",
+            "mealybugs",
+            "fungus gnats"
+        ],
+        "content": "Inspect foliage, stems and growing medium for pests. Visible leaf damage alone does not identify a specific insect.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/yard-and-garden-insects/insects-on-indoor-plants",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB029",
+        "topic": "Leaf Cleaning",
+        "keywords": [
+            "clean leaves",
+            "dusty leaves",
+            "leaf cleaning",
+            "wipe leaves"
+        ],
+        "content": "Gently remove accumulated dust from houseplant foliage. Avoid unnecessary leaf-shine products.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/houseplants/spring-houseplant-care",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB030",
+        "topic": "Seasonal Watering",
+        "keywords": [
+            "winter watering",
+            "summer watering",
+            "seasonal care",
+            "seasonal watering"
+        ],
+        "content": "Watering needs change with growing conditions and seasonal growth. Inspect the potting mix instead of assuming a constant frequency.",
+        "source": "University of Minnesota Extension",
+        "url": "https://extension.umn.edu/garden-and-home/yard-and-garden/gardening-in-minnesota/watering-houseplants",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB031",
+        "topic": "Leaf Spot Assessment",
+        "keywords": [
+            "dark spots",
+            "black spots",
+            "leaf spots",
+            "brown spots",
+            "leaf lesions"
+        ],
+        "content": "Leaf spots have multiple possible causes. Reliable diagnosis requires examining their appearance, distribution and the plant's growing conditions.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/diagnosing-poor-plant-health",
+        "species": "Pothos"
+    },
+    {
+        "id": "KB032",
+        "topic": "Plant Health Assessment",
+        "keywords": [
+            "diagnose plant",
+            "plant stress",
+            "plant health",
+            "unhealthy plant"
+        ],
+        "content": "Assess plant symptoms alongside root condition, watering, illumination and other environmental factors. A single symptom is insufficient for reliable diagnosis.",
+        "source": "Penn State Extension",
+        "url": "https://extension.psu.edu/diagnosing-poor-plant-health",
+        "species": "Pothos"
     }
 ]

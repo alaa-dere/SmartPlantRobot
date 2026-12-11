@@ -41,6 +41,17 @@ class VisualResponseEngine:
         ):
             return "MONITORING_HISTORY"
 
+        # Short questions about plant health trends
+        if re.fullmatch(
+            r"(?:are you|have you|"
+            r"is your health)\s+"
+            r"(?:getting better|getting worse|"
+            r"improving|declining|"
+            r"improved|deteriorating)[?!.]?",
+            text
+        ):
+            return "HEALTH_TREND"
+
         # Long-term visual health trends
         if has(
             r"\b(health|leaves|leaf|foliage|appearance)\b"
